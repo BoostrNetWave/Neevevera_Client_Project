@@ -45,7 +45,7 @@ const validResearcherPayload = (overrides = {}) => ({
   researchInterests: ['Coastal & Marine Concrete', 'Saline Water Durability', 'Geopolymer Chemistry'],
   summary: '10+ years investigating alkali-activated fly ash concrete exposed to high tidal saline environments.',
   publications: ['https://doi.org/10.1016/j.conbuildmat.2025.1001', 'https://scholar.google.com/citations?user=test'],
-  proposalUrl: 'https://res.cloudinary.com/test_cloud/image/upload/v1/neevevera/supportingDoc/synopsis.pdf',
+  proposalUrl: 'https://res.cloudinary.com/test_cloud/image/upload/v1/neevevara/supportingDoc/synopsis.pdf',
   isPublicListingConsented: true,
   ...overrides,
 });

@@ -5,7 +5,7 @@ import { insights as mockInsights } from '../data/mockData'
 import NewsletterCTA from '../components/NewsletterCTA'
 import axios from 'axios'
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+const API = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
 
 const FALLBACK_IMAGE =
   'https://images.pexels.com/photos/1078884/pexels-photo-1078884.jpeg?auto=compress&cs=tinysrgb&w=1200'
@@ -83,7 +83,7 @@ const Insights = () => {
           coverImage: a.coverImage || '',
           date: formatDate(a.publishedAt || a.createdAt),
           readTime: a.readTime || estimateReadTime(a.content),
-          author: a.author || 'Neevevera Technical Cell',
+          author: a.author || 'Neevevara Technical Cell',
         }))
 
         if (mounted) setLiveInsights(formatted)
@@ -132,20 +132,13 @@ const Insights = () => {
       {/* ── MASTHEAD HEADER ── */}
       <section className="border-b border-[#D8D8D2] pt-14 pb-12 bg-gradient-to-b from-[#F2EFE9]/60 to-[#FAF9F6]">
         <div className="max-w-7xl mx-auto px-6 lg:px-10">
-          {/* Volume strip */}
+          {/* Breadcrumb */}
           <div className="flex items-center justify-between mb-6 text-[11px] font-bold uppercase tracking-widest">
             <nav className="flex items-center gap-2 text-[#6B6B67]">
               <Link to="/" className="hover:text-[#07558F] transition-colors">Home</Link>
               <span className="text-[#D8D8D2]">/</span>
-              <span className="text-[#07558F]">Technical Journal & Newsroom</span>
+              <span className="text-[#07558F]">Insights</span>
             </nav>
-            <div className="hidden sm:flex items-center gap-4 text-[#6B6B67]">
-              <span className="flex items-center gap-1.5 text-[#07558F]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#07558F] animate-pulse" />
-                VOLUME VI • ISSUE 2025
-              </span>
-              <span className="hidden md:inline">ISSN: 2710-8910</span>
-            </div>
           </div>
 
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
@@ -154,11 +147,11 @@ const Insights = () => {
                 <span className="material-symbols-outlined text-[16px]">menu_book</span>
                 Engineering Journal & Field Intelligence
               </div>
-              <h1 className="font-display font-extrabold text-4xl sm:text-5xl text-[#111822] tracking-tight">
-                Insights & Technical Perspectives
+              <h1 className="font-display font-extrabold text-3xl sm:text-5xl text-[#111822] tracking-tight">
+                Insights &amp; Technical Perspectives
               </h1>
               <p className="text-base text-[#444440] leading-relaxed max-w-2xl">
-                Civil engineering methodology, regional infrastructure analyses, building diagnostic protocols, and statutory compliance directives curated by Neevevera's Technical Directorate.
+                Civil engineering methodology, regional infrastructure analyses, building diagnostic protocols, and statutory compliance directives curated by Neevevara's Technical Directorate.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -170,10 +163,7 @@ const Insights = () => {
                 R&amp;D Research Portal
               </Link>
               <a href="#newsletter-digest" className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#111822] text-white text-xs font-bold uppercase tracking-wider hover:bg-[#07558F] transition-colors rounded-sm shadow-sm">
-                <FiSend size={14} />Subscribe to Digest
-              </a>
-              <a href="#category-filter" className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-[#D8D8D2] text-[#111822] text-xs font-bold uppercase tracking-wider hover:border-[#07558F] transition-colors rounded-sm">
-                Browse by Topic
+                <FiSend size={14} />Subscribe to Updates
               </a>
             </div>
           </div>
@@ -181,29 +171,31 @@ const Insights = () => {
       </section>
 
       {/* ── CATEGORY FILTER RIBBON ── */}
-      <section className="border-b border-[#D8D8D2] bg-white sticky top-20 z-30 shadow-sm" id="category-filter">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10 py-3">
-          <div className="flex items-center gap-2 overflow-x-auto">
-            {CATEGORIES.map(({ key: catKey, label: catLabel }) => (
-              <button
-                key={catKey}
-                onClick={() => setSelectedCat(catKey)}
-                className={`whitespace-nowrap px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-colors rounded-sm ${
-                  selectedCat === catKey
-                    ? 'bg-[#111822] text-white shadow-sm'
-                    : 'bg-[#F2EFE9] text-[#6B6B67] hover:text-[#111822] hover:bg-[#E8E5DF]'
-                }`}
-              >
-                {catLabel}
-              </button>
-            ))}
-            <div className="relative ml-auto shrink-0">
+      <section className="border-b border-[#D8D8D2] bg-white sticky top-[76px] sm:top-[90px] z-30 shadow-sm" id="category-filter">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-3">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
+              {CATEGORIES.map(({ key: catKey, label: catLabel }) => (
+                <button
+                  key={catKey}
+                  onClick={() => setSelectedCat(catKey)}
+                  className={`whitespace-nowrap px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-colors rounded-sm shrink-0 ${
+                    selectedCat === catKey
+                      ? 'bg-[#111822] text-white shadow-sm'
+                      : 'bg-[#F2EFE9] text-[#6B6B67] hover:text-[#111822] hover:bg-[#E8E5DF]'
+                  }`}
+                >
+                  {catLabel}
+                </button>
+              ))}
+            </div>
+            <div className="relative shrink-0 w-full md:w-52">
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search..."
-                className="w-48 text-xs pl-3 pr-8 py-1.5 bg-[#FAF9F6] border border-[#D8D8D2] focus:outline-none focus:border-[#07558F]"
+                className="w-full text-xs pl-3 pr-8 py-1.5 bg-[#FAF9F6] border border-[#D8D8D2] focus:outline-none focus:border-[#07558F]"
               />
               <FiSearch className="absolute right-2.5 top-2 text-[#6B6B67]" size={13} />
             </div>
@@ -216,8 +208,7 @@ const Insights = () => {
         <section className="py-14 border-b border-[#D8D8D2]">
           <div className="max-w-7xl mx-auto px-6 lg:px-10">
             <div className="flex items-center justify-between mb-5 text-[11px] font-bold uppercase tracking-widest">
-              <span className="text-[#07558F]">Feature Article // Technical Deep-Dive</span>
-              <span className="text-[#6B6B67]">REF: NVV-TECH-2025-0819</span>
+              <span className="text-[#07558F]">Featured Article</span>
             </div>
             <article className="bg-white border border-[#D8D8D2] overflow-hidden grid grid-cols-1 lg:grid-cols-12 group transition-shadow hover:shadow-lg rounded-sm">
               <div className="lg:col-span-7 relative min-h-[340px] lg:min-h-[460px] overflow-hidden bg-[#D8D8D2]">
@@ -235,7 +226,7 @@ const Insights = () => {
                   <p className="text-sm text-white/80 leading-snug line-clamp-2">{featured.excerpt}</p>
                 </div>
                 <div className="absolute top-4 left-4 bg-[#111822]/90 backdrop-blur-sm text-[#B9923B] text-[10px] font-bold px-3 py-1 uppercase tracking-widest rounded-sm">
-                  Whitepaper // Feature Monograph
+                  Featured
                 </div>
               </div>
               <div className="lg:col-span-5 p-6 lg:p-8 flex flex-col justify-between">
@@ -269,7 +260,7 @@ const Insights = () => {
                       to={`/insights/${featured.slug}`}
                       className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#111822] hover:bg-[#07558F] text-white text-xs font-bold uppercase tracking-wider transition-colors rounded-sm shadow-sm"
                     >
-                      Read Full Technical Monograph
+                      Read Article
                       <FiArrowRight size={14} />
                     </Link>
                     <button
@@ -291,10 +282,7 @@ const Insights = () => {
         <div className="max-w-7xl mx-auto px-6 lg:px-10">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-10">
             <div>
-              <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#07558F] mb-1">
-                <span className="w-2 h-2 rounded-full bg-[#07558F]" />Peer-Reviewed Field Monographs
-              </div>
-              <h2 className="font-display text-2xl font-bold text-[#111822] tracking-tight">Curated Technical Publications</h2>
+              <h2 className="font-display text-2xl font-bold text-[#111822] tracking-tight">Latest Articles</h2>
             </div>
             <div className="text-[11px] font-bold text-[#6B6B67] uppercase tracking-wider">
               Showing {filtered.length} Article{filtered.length !== 1 ? 's' : ''}
@@ -411,7 +399,7 @@ const Insights = () => {
                 Collaborative Civil Research &amp; R&amp;D Directory
               </h2>
               <p className="text-xs sm:text-sm text-gray-300 leading-relaxed">
-                Neevevera partners with academic institutions, Ph.D. scholars, and geotechnical researchers for coastal durability studies, novel RCC mix testing, and IS-code standardizations. Join our research network or explore active contributors.
+                Neevevara partners with academic institutions, Ph.D. scholars, and geotechnical researchers for coastal durability studies, novel RCC mix testing, and IS-code standardizations. Join our research network or explore active contributors.
               </p>
             </div>
             <div className="shrink-0">

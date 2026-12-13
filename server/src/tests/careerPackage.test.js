@@ -16,7 +16,7 @@ vi.mock('cloudinary', () => ({
       upload_stream: vi.fn((options, callback) => ({
         end: () => callback(null, {
           secure_url: 'https://fake.cloudinary.com/test-doc.pdf',
-          public_id: 'neevevera/supportingDoc/test-doc',
+          public_id: 'neevevara/supportingDoc/test-doc',
           bytes: 2048,
         }),
       })),
@@ -34,7 +34,7 @@ vi.mock('axios', () => ({
     post: vi.fn().mockResolvedValue({
       data: {
         secure_url: 'https://fake.cloudinary.com/test-doc.pdf',
-        public_id: 'neevevera/supportingDoc/test-doc',
+        public_id: 'neevevara/supportingDoc/test-doc',
         bytes: 2048,
       },
     }),
@@ -64,7 +64,7 @@ beforeAll(async () => {
   // Create test admin
   const admin = await User.create({
     name: 'Admin User',
-    email: 'admin-career@neevevera.com',
+    email: 'admin-career@neevevara.com',
     password: 'password123',
     role: 'admin',
     isActive: true,
@@ -72,7 +72,7 @@ beforeAll(async () => {
 
   const loginRes = await request(app)
     .post('/api/auth/login')
-    .send({ email: 'admin-career@neevevera.com', password: 'password123' });
+    .send({ email: 'admin-career@neevevara.com', password: 'password123' });
 
   adminCookie = loginRes.headers['set-cookie'];
 
@@ -104,7 +104,7 @@ describe('Wave 0: Resume Asset Usage Count & Orphan Cleanup Safeguards', () => {
     // 1. Candidate uploads resume -> MediaAsset created with usageCount: 0
     const asset = await MediaAsset.create({
       url: resumeUrl,
-      publicId: 'neevevera/resume/candidate-resume-123',
+      publicId: 'neevevara/resume/candidate-resume-123',
       context: 'resume',
       originalName: 'Amit_Patel_CV.pdf',
       mimeType: 'application/pdf',
@@ -138,7 +138,7 @@ describe('Wave 0: Resume Asset Usage Count & Orphan Cleanup Safeguards', () => {
     // Claimed resume (used by an application): usageCount: 1, created 50h ago
     const claimedAsset = await MediaAsset.create({
       url: 'https://fake.cloudinary.com/claimed-resume.pdf',
-      publicId: 'neevevera/resume/claimed-resume',
+      publicId: 'neevevara/resume/claimed-resume',
       context: 'resume',
       originalName: 'Claimed_CV.pdf',
       mimeType: 'application/pdf',
@@ -150,7 +150,7 @@ describe('Wave 0: Resume Asset Usage Count & Orphan Cleanup Safeguards', () => {
     // Abandoned upload (uploaded but application was never submitted): usageCount: 0, created 50h ago
     const abandonedAsset = await MediaAsset.create({
       url: 'https://fake.cloudinary.com/abandoned-resume.pdf',
-      publicId: 'neevevera/resume/abandoned-resume',
+      publicId: 'neevevara/resume/abandoned-resume',
       context: 'resume',
       originalName: 'Abandoned_CV.pdf',
       mimeType: 'application/pdf',
@@ -180,7 +180,7 @@ describe('Feature G: Supporting Document Upload & Media Lifecycle', () => {
 
     const docAsset = await MediaAsset.create({
       url: supportingDocUrl,
-      publicId: 'neevevera/supportingDoc/portfolio-calc-sheets',
+      publicId: 'neevevara/supportingDoc/portfolio-calc-sheets',
       context: 'supportingDoc',
       originalName: 'Bridge_Design_Calculations.pdf',
       mimeType: 'application/pdf',

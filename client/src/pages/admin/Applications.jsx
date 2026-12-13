@@ -398,7 +398,7 @@ const AdminApplications = () => {
             </div>
 
             {/* Search input */}
-            <div className="relative min-w-[260px]">
+            <div className="relative w-full sm:w-auto sm:min-w-[260px]">
               <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-soft-grey text-[16px]">
                 search
               </span>

@@ -56,7 +56,7 @@ export default function AdminSiteInspections() {
     paymentsEnabled: false,
     tokenAmountInr: 999,
     holdDurationMinutes: 15,
-    advanceBookingDays: 30,
+    bookingHorizonDays: 1485,
     cancellationWindowHours: 24,
     refundPolicy: '',
   });
@@ -111,7 +111,7 @@ export default function AdminSiteInspections() {
           paymentsEnabled: Boolean(s.paymentsEnabled),
           tokenAmountInr: (s.tokenAmountPaise || 99900) / 100,
           holdDurationMinutes: Math.round((s.holdDurationSeconds || 900) / 60),
-          advanceBookingDays: s.advanceBookingDays || 30,
+          bookingHorizonDays: s.bookingHorizonDays || 1485,
           cancellationWindowHours: s.cancellationWindowHours || 24,
           refundPolicy: s.refundPolicy || '',
         });
@@ -308,7 +308,7 @@ export default function AdminSiteInspections() {
         paymentsEnabled: settings.paymentsEnabled,
         tokenAmountPaise: Math.round(Number(settings.tokenAmountInr) * 100),
         holdDurationSeconds: Number(settings.holdDurationMinutes) * 60,
-        advanceBookingDays: Number(settings.advanceBookingDays),
+        bookingHorizonDays: Number(settings.bookingHorizonDays),
         cancellationWindowHours: Number(settings.cancellationWindowHours),
         refundPolicy: settings.refundPolicy,
       };
@@ -335,10 +335,10 @@ export default function AdminSiteInspections() {
   return (
     <>
       <Helmet>
-        <title>Site Inspections &amp; Bookings | Neevevera CMS</title>
+        <title>Site Inspections &amp; Bookings | Neevevara CMS</title>
       </Helmet>
 
-      <div className="p-6 max-w-7xl mx-auto space-y-6">
+      <div className="p-2 sm:p-4 lg:p-6 max-w-7xl mx-auto space-y-6">
         
         {/* Page Title & Navigation Tabs */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border-neutral pb-5">
@@ -353,10 +353,10 @@ export default function AdminSiteInspections() {
           </div>
 
           {/* Tab Selector */}
-          <div className="flex items-center gap-1 bg-surface-muted/60 p-1 rounded-xl border border-border-neutral">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1 bg-surface-muted/60 p-1 rounded-xl border border-border-neutral w-full sm:w-auto shrink-0">
             <button
               onClick={() => setActiveTab('bookings')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                 activeTab === 'bookings'
                   ? 'bg-white text-brand-blue shadow-sm'
                   : 'text-soft-grey hover:text-graphite'
@@ -367,7 +367,7 @@ export default function AdminSiteInspections() {
             </button>
             <button
               onClick={() => setActiveTab('slots')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                 activeTab === 'slots'
                   ? 'bg-white text-brand-blue shadow-sm'
                   : 'text-soft-grey hover:text-graphite'
@@ -378,7 +378,7 @@ export default function AdminSiteInspections() {
             </button>
             <button
               onClick={() => setActiveTab('settings')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                 activeTab === 'settings'
                   ? 'bg-white text-brand-blue shadow-sm'
                   : 'text-soft-grey hover:text-graphite'
@@ -575,7 +575,9 @@ export default function AdminSiteInspections() {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-lg font-bold text-graphite">Engineer Inspection Windows</h2>
-                <p className="text-xs text-soft-grey">Configure appointment windows, capacity limits, and blocked dates.</p>
+                <p className="text-xs text-soft-grey">
+                  Standard daily appointment windows auto-open automatically through Dec 31, 2030. Block specific windows or add extra slots below.
+                </p>
               </div>
               <button
                 onClick={() => setShowAddSlotModal(true)}
@@ -757,8 +759,9 @@ export default function AdminSiteInspections() {
                   <input
                     type="number"
                     min={1}
-                    value={settings.advanceBookingDays}
-                    onChange={(e) => setSettings((p) => ({ ...p, advanceBookingDays: e.target.value }))}
+                    max={3650}
+                    value={settings.bookingHorizonDays}
+                    onChange={(e) => setSettings((p) => ({ ...p, bookingHorizonDays: e.target.value }))}
                     className="w-full px-4 py-2.5 rounded-xl border border-border-neutral text-sm"
                   />
                 </div>

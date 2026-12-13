@@ -1,6 +1,6 @@
-# Neevevera Private Limited — Engineering & Construction
+# Neevevara Private Limited — Engineering & Construction
 
-Full-stack web application and content management system for Neevevera Private Limited (Civil Infrastructure, PMC & Turnkey EPC).
+Full-stack web application and content management system for Neevevara Private Limited (Civil Infrastructure, PMC & Turnkey EPC).
 
 ## Architecture
 

@@ -1,5 +1,5 @@
 /**
- * Neevevera - Phase 1 Production Test Suite
+ * Neevevara - Phase 1 Production Test Suite
  * Runner: Vitest (ESM-native, no Babel needed)
  * Run: npm test
  */
@@ -210,7 +210,7 @@ describe('POST /api/careers/:slug/apply', () => {
 // ---------------------------------------------------------------
 describe('Auth routes', () => {
   const validUser = {
-    name: 'Test Admin', email: 'admin@neevevera.com',
+    name: 'Test Admin', email: 'admin@neevevara.com',
     password: 'SecurePass@123', role: 'admin',
   };
 

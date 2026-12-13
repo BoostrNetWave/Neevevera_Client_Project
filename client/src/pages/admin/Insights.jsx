@@ -92,7 +92,7 @@ const MediaPicker = ({ onSelect, onClose }) => (
 // ═══════════════════════════════════════════════════════════════
 const EMPTY_FORM = {
   title: '', slug: '', type: 'article', category: 'company-update',
-  excerpt: '', content: '', coverImage: '', author: 'Neevevera Editorial',
+  excerpt: '', content: '', coverImage: '', author: 'Neevevara Editorial',
   tags: '', isPublished: false,
 };
 
@@ -117,7 +117,7 @@ const BlogEditor = ({ blogId, onBack, onSaved }) => {
           title: d.title || '', slug: d.slug || '', type: d.type || 'article',
           category: d.category || 'company-update', excerpt: d.excerpt || '',
           content: d.content || '', coverImage: d.coverImage || '',
-          author: d.author || 'Neevevera Editorial',
+          author: d.author || 'Neevevara Editorial',
           tags: d.tags ? d.tags.join(', ') : '',
           isPublished: d.isPublished ?? false,
         });
@@ -178,7 +178,7 @@ const BlogEditor = ({ blogId, onBack, onSaved }) => {
         title: d.title || '', slug: d.slug || '', type: d.type || 'article',
         category: d.category || 'company-update', excerpt: d.excerpt || '',
         content: d.content || '', coverImage: d.coverImage || '',
-        author: d.author || 'Neevevera Editorial', tags: d.tags ? d.tags.join(', ') : '',
+        author: d.author || 'Neevevara Editorial', tags: d.tags ? d.tags.join(', ') : '',
         isPublished: d.isPublished ?? false,
       });
       setLastUpdatedAt(d.updatedAt);
@@ -384,7 +384,7 @@ const BlogList = ({ onCreate, onEdit }) => {
 
       {error && <div className="p-3 bg-red-50 text-red-700 text-sm rounded-sm border border-red-200">{error}</div>}
 
-      <div className="bg-white border border-border-neutral rounded-sm overflow-hidden">
+      <div className="bg-white border border-border-neutral rounded-sm overflow-x-auto">
         {loading ? (
           <div className="flex items-center justify-center h-32 text-soft-grey gap-2 text-sm">
             <span className="material-symbols-outlined animate-spin text-[20px]">progress_activity</span>Loading...

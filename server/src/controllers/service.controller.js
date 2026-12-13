@@ -1,6 +1,6 @@
 import Service from '../models/Service.js';
 import { paginate } from '../utils/paginate.js';
-import sendEmail from '../utils/mailer.js';
+import { notifyServiceCreated } from '../utils/emailNotifications.js';
 import { claimDocMedia, syncDocMediaUsage, releaseDocMedia } from '../utils/mediaFields.js';
 
 export const getServices = async (req, res) => {
@@ -51,12 +51,7 @@ export const createService = async (req, res) => {
 
   await claimDocMedia('Service', service);
 
-  sendEmail({
-    to: "fannekhan334@gmail.com",
-    subject: `New Service Added: ${service.title}`,
-    text: `We just added a new service: ${service.title}!`,
-    html: `<p>We just added a new service: <strong>${service.title}</strong>! Check it out: <a href="http://localhost:5173/services/${service.slug}">Read More</a></p>`
-  });
+  notifyServiceCreated(service);
 
   res.status(201).json({ success: true, data: service });
 };

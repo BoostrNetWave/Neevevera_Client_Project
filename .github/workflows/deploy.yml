@@ -1,4 +1,4 @@
-name: Neevevera Production CI/CD
+name: Neevevara Production CI/CD
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: neevevera-production
+  group: neevevara-production
   cancel-in-progress: false
 
 jobs:

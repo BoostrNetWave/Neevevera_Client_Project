@@ -1,15 +1,16 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
+import { COMPANY_INFO } from '../../utils/companyInfo';
 
 export default function Terms() {
   return (
     <>
       <Helmet>
-        <title>Terms of Service &amp; Website Use | Neevevera Private Limited</title>
+        <title>Terms of Service &amp; Website Use | Neevevara Private Limited</title>
         <meta
           name="description"
-          content="Review the terms of service, commercial guidelines, and digital platform usage rules for Neevevera Private Limited."
+          content="Review the terms of service, commercial guidelines, and digital platform usage rules for Neevevara Private Limited."
         />
       </Helmet>
 
@@ -29,7 +30,7 @@ export default function Terms() {
               <strong className="font-bold block uppercase tracking-wider text-[11px] text-amber-800 mb-0.5">
                 [Draft for Legal &amp; Management Review]
               </strong>
-              These Terms of Service outline the current operational standards and digital platform rules of Neevevera Private Limited. They are subject to ongoing legal review by corporate counsel. Formal commercial contracts, project tenders, and consultancy agreements take precedence over website terms.
+              These Terms of Service outline the current operational standards and digital platform rules of Neevevara Private Limited. They are subject to ongoing legal review by corporate counsel. Formal commercial contracts, project tenders, and consultancy agreements take precedence over website terms.
             </div>
           </div>
 
@@ -53,7 +54,7 @@ export default function Terms() {
                 Acceptance of Terms
               </h2>
               <p>
-                Welcome to <strong>Neevevera Private Limited</strong> (&ldquo;Company&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;, or &ldquo;our&rdquo;), a registered civil engineering, architectural design, marine infrastructure, and project execution enterprise headquartered at Sector 9, CDA Industrial Estate, Cuttack, Odisha – 753014.
+                Welcome to <strong>{COMPANY_INFO.name}</strong> (&ldquo;Company&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;, or &ldquo;our&rdquo;), a registered civil engineering, architectural design, marine infrastructure, and project execution enterprise headquartered at {COMPANY_INFO.hq.fullAddress}.
               </p>
               <p>
                 By accessing our website (<a href="https://www.neevevara.com" className="text-brand-blue font-semibold underline">www.neevevara.com</a>), requesting project estimates, booking site inspection appointments, or submitting vendor/career expressions of interest, you agree to be bound by these Terms of Service. If you do not agree, please discontinue website usage immediately.
@@ -72,7 +73,7 @@ export default function Terms() {
               <ul className="list-disc pl-5 space-y-1 text-soft-grey">
                 <li>Material market rates, transportation costs, soil conditions, and municipal regulations vary significantly by district.</li>
                 <li>Final construction contracts require on-site technical inspection, architectural drafting, structural load audits, and a formally signed Bill of Quantities (BOQ).</li>
-                <li>Neevevera Private Limited reserves the right to modify estimated rates without prior public notice based on real-time market indices.</li>
+                <li>Neevevara Private Limited reserves the right to modify estimated rates without prior public notice based on real-time market indices.</li>
               </ul>
             </section>
 
@@ -97,7 +98,7 @@ export default function Terms() {
                 Intellectual Property Rights
               </h2>
               <p>
-                All project photographs, engineering drawings, architectural blueprints, 3D renderings, technical whitepapers, brand logos, codebases, and website editorial content belong exclusively to Neevevera Private Limited or are used under verified license. Unauthorized reproduction, web scraping, commercial republication, or hotlinking is strictly prohibited without prior written consent.
+                All project photographs, engineering drawings, architectural blueprints, 3D renderings, technical whitepapers, brand logos, codebases, and website editorial content belong exclusively to Neevevara Private Limited or are used under verified license. Unauthorized reproduction, web scraping, commercial republication, or hotlinking is strictly prohibited without prior written consent.
               </p>
             </section>
 
@@ -130,9 +131,9 @@ export default function Terms() {
                 For contract verification, formal tender queries, or legal communications:
               </p>
               <div className="text-xs text-graphite space-y-1 font-medium pt-1">
-                <p>Neevevera Private Limited &bull; CIN: Registered in Odisha</p>
-                <p>Corporate Office: Sector 9, CDA Industrial Estate, Cuttack, Odisha – 753014</p>
-                <p>Email: <a href="mailto:info@neevevara.com" className="text-brand-blue hover:underline">info@neevevara.com</a> &bull; Phone: +91 85969 11655 / +91 76840 78877</p>
+                <p>Neevevara Private Limited &bull; CIN: Registered in Odisha</p>
+                <p>Corporate Office: {COMPANY_INFO.hq.fullAddress}</p>
+                <p>Email: <a href={`mailto:${COMPANY_INFO.email}`} className="text-brand-blue hover:underline">{COMPANY_INFO.email}</a> &bull; Phone: {COMPANY_INFO.hq.phones.join(' / ')} / {COMPANY_INFO.inspectionSupportPhone}</p>
               </div>
             </section>
 

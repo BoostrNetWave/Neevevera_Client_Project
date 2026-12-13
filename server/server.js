@@ -32,7 +32,7 @@ async function startServer() {
     startSlotHoldExpiryJob();
 
     app.listen(PORT, () => {
-      console.log(`✅ Neevevera Server running on http://localhost:${PORT}`);
+      console.log(`✅ Neevevara Server running on http://localhost:${PORT}`);
     });
   } catch (error) {
     console.error("❌ MongoDB connection failed:");

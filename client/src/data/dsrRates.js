@@ -1,7 +1,7 @@
 /**
  * dsrRates.js — Official CPWD Delhi Schedule of Rates (DSR) Dataset
  * Verified rate schedule for civil engineering, structural works, and finishing.
- * Pre-calibrated with Neevevera's approved 15%–20% contractor margin loading.
+ * Pre-calibrated with Neevevara's approved 15%–20% contractor margin loading.
  */
 
 export const DSR_CATEGORIES = [

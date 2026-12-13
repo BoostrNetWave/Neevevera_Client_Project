@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { SUPPORTED_LANGUAGES, selectLanguage } from '../../i18n'
+import BrandLogo from './BrandLogo'
+import api from '../../services/api'
 
 const MORE_ITEMS = [
   {
@@ -70,6 +72,7 @@ const Navbar = () => {
   const [langOpen, setLangOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [dynamicNav, setDynamicNav] = useState({ main: [], more: [] })
   const navigate = useNavigate()
   const location = useLocation()
   const moreRef = useRef(null)
@@ -123,30 +126,75 @@ const Navbar = () => {
     setLangOpen(false)
   }
 
+  // Load published dynamic pages assigned to Main Navbar or More dropdown
+  useEffect(() => {
+    let active = true
+    api
+      .get('/pages/public/nav')
+      .then((res) => {
+        if (!active || !res.data?.success || !res.data?.data) return
+        setDynamicNav({
+          main: Array.isArray(res.data.data.main) ? res.data.data.main : [],
+          more: Array.isArray(res.data.data.more) ? res.data.data.more : [],
+        })
+      })
+      .catch(() => {
+        // Keep static navigation cleanly if endpoint unavailable
+      })
+    return () => {
+      active = false
+    }
+  }, [location.pathname])
+
   // Active check helpers
+  const allMoreItems = [
+    ...MORE_ITEMS,
+    ...dynamicNav.more.map((d) => ({
+      key: `dyn-${d.slug}`,
+      to: d.to,
+      label: d.label,
+      desc: d.desc || d.label,
+      icon: 'article',
+      isDynamic: true,
+    })),
+  ]
+  const isHomeActive = location.pathname === '/'
   const isAboutActive = location.pathname === '/about'
   const isServicesActive = location.pathname.startsWith('/services')
   const isProjectsActive = location.pathname.startsWith('/projects')
   const isContactActive = location.pathname === '/contact'
-  const isMoreActive = MORE_ITEMS.some((item) => !item.external && location.pathname.startsWith(item.to))
+  const isMoreActive = allMoreItems.some((item) => !item.external && location.pathname.startsWith(item.to))
 
   return (
-    <header className="sticky top-0 z-50 w-full py-2.5 sm:py-3 px-4 sm:px-6 lg:px-8 bg-surface-warm/80 backdrop-blur-md transition-all">
-      <div className="max-w-[1400px] mx-auto h-[74px] px-5 sm:px-6 bg-white rounded-2xl shadow-md flex items-center justify-between gap-4 lg:gap-6 border border-[#DDDAD1]/70 relative">
+    <header className="sticky top-0 z-50 w-full py-2 sm:py-3 px-2.5 sm:px-6 lg:px-8 bg-surface-warm/85 backdrop-blur-md transition-all">
+      <div className="max-w-[1400px] mx-auto min-h-[62px] sm:h-[74px] px-3 sm:px-6 bg-white rounded-2xl shadow-md flex items-center justify-between gap-2 sm:gap-4 lg:gap-6 border border-[#DDDAD1]/70 relative">
 
-        {/* ── Left: Corporate Logo ── */}
-        <div className="flex items-center gap-3 shrink-0">
-          <Link aria-label="Neevevera Private Limited" className="flex items-center py-1 focus:outline-none" to="/">
-            <img
-              alt="Neevevera Corporate Logo"
-              className="h-11 sm:h-12 w-auto object-contain transition-transform duration-200 hover:scale-[1.02]"
-              src="/neevevara-logo.png"
-            />
+        {/* ── Left: Horizontal Brand Logo ── */}
+        <div className="flex items-center shrink-0 min-w-0">
+          <Link
+            aria-label="Neevevara Private Limited"
+            className="group flex items-center py-1 focus:outline-none"
+            to="/"
+          >
+            <BrandLogo variant="horizontal" />
           </Link>
         </div>
 
         {/* ── Center: Floating Pill Navigation Track ── */}
         <nav className="hidden xl:flex items-center bg-[#FAF9F6] p-1.5 rounded-full border border-[#DDDAD1]/50 gap-1 shadow-2xs">
+          {/* Home */}
+          <Link
+            to="/"
+            className={`px-4 py-2 rounded-full text-[13px] uppercase tracking-wider transition-all flex items-center gap-1.5 whitespace-nowrap ${
+              isHomeActive
+                ? 'text-[#07558F] font-bold bg-[#07558F]/10 shadow-2xs'
+                : 'text-[#171717] font-semibold hover:bg-black/5 hover:text-[#07558F]'
+            }`}
+          >
+            {isHomeActive && <span className="w-1.5 h-1.5 rounded-full bg-[#B9923B] shrink-0" />}
+            <span>{t('nav.home', 'Home')}</span>
+          </Link>
+
           {/* About */}
           <Link
             to="/about"
@@ -186,6 +234,25 @@ const Navbar = () => {
             <span>{t('nav.projects')}</span>
           </Link>
 
+          {/* Dynamic Main Navbar Pages */}
+          {dynamicNav.main.map((pageLink) => {
+            const isActivePage = location.pathname === pageLink.to
+            return (
+              <Link
+                key={pageLink.slug}
+                to={pageLink.to}
+                className={`px-4 py-2 rounded-full text-[13px] uppercase tracking-wider transition-all flex items-center gap-1.5 whitespace-nowrap ${
+                  isActivePage
+                    ? 'text-[#07558F] font-bold bg-[#07558F]/10 shadow-2xs'
+                    : 'text-[#171717] font-semibold hover:bg-black/5 hover:text-[#07558F]'
+                }`}
+              >
+                {isActivePage && <span className="w-1.5 h-1.5 rounded-full bg-[#B9923B] shrink-0" />}
+                <span>{pageLink.label}</span>
+              </Link>
+            )
+          })}
+
           {/* More Dropdown Pill */}
           <div className="relative" ref={moreRef}>
             <button
@@ -211,7 +278,7 @@ const Navbar = () => {
 
             {/* Concept 5: Floating Card Popover with Gold Accent */}
             {moreOpen && (
-              <div className="absolute top-full left-1/2 -translate-x-1/2 mt-3 w-[420px] bg-white p-5 rounded-2xl shadow-xl border border-[#DDDAD1]/70 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+              <div className="absolute top-full left-1/2 -translate-x-1/2 mt-3 w-[min(420px,calc(100vw-2rem))] bg-white p-5 rounded-2xl shadow-xl border border-[#DDDAD1]/70 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
                 <div className="flex items-center justify-between pb-3 border-b border-[#DDDAD1]/40 mb-3">
                   <span className="font-bold text-[13px] text-[#111822] tracking-wider uppercase font-mono">
                     {t('nav.directoryOverview')}
@@ -219,10 +286,10 @@ const Navbar = () => {
                   <span className="w-2 h-2 rounded-full bg-[#B9923B]" />
                 </div>
                 <div className="space-y-1.5">
-                  {MORE_ITEMS.map((item) => {
+                  {allMoreItems.map((item) => {
                     const isItemActive = !item.external && location.pathname.startsWith(item.to)
-                    const translatedLabel = t(`nav.${item.key}`, item.label)
-                    const translatedDesc = t(`nav.${item.key}Desc`, item.desc)
+                    const translatedLabel = item.isDynamic ? item.label : t(`nav.${item.key}`, item.label)
+                    const translatedDesc = item.isDynamic ? item.desc : t(`nav.${item.key}Desc`, item.desc)
                     const content = (
                       <div className="flex items-center justify-between p-2 rounded-xl hover:bg-[#FAF9F6] transition-colors group cursor-pointer">
                         <div className="flex items-center gap-3">
@@ -284,7 +351,7 @@ const Navbar = () => {
         </nav>
 
         {/* ── Right: Search + Interactive Lang Dropdown + CTA ── */}
-        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           {/* Search Trigger */}
           <button
             aria-label="Search Database"
@@ -356,7 +423,7 @@ const Navbar = () => {
 
           {/* Primary CTA (Start a Project with circular forward arrow) */}
           <Link
-            to="/contact"
+            to="/enquiry"
             className="hidden sm:inline-flex group px-5 py-2.5 bg-[#07558F] text-white rounded-full text-[13px] font-semibold uppercase tracking-wider hover:bg-[#054370] transition-all items-center gap-2.5 shadow-sm shrink-0"
           >
             <span>{t('nav.startProject')}</span>
@@ -380,27 +447,27 @@ const Navbar = () => {
 
         {/* ── Search Flyout Bar (When Search Open) ── */}
         {searchOpen && (
-          <div className="absolute top-full left-0 right-0 mt-2 p-3 bg-white rounded-2xl shadow-xl border border-[#DDDAD1]/80 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
-            <form onSubmit={handleSearch} className="flex items-center gap-3">
-              <span className="material-symbols-outlined text-[#07558F] text-[20px] ml-1">search</span>
+          <div className="absolute top-full left-0 right-0 mt-2 p-2.5 sm:p-3 bg-white rounded-2xl shadow-xl border border-[#DDDAD1]/80 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
+            <form onSubmit={handleSearch} className="flex items-center gap-2 sm:gap-3">
+              <span className="material-symbols-outlined text-[#07558F] text-[20px] ml-1 shrink-0">search</span>
               <input
                 ref={searchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t('nav.searchPlaceholder')}
-                className="flex-1 text-xs sm:text-sm px-2 py-1.5 bg-transparent border-none focus:outline-none text-[#111822] placeholder:text-gray-400 font-medium"
+                className="flex-1 min-w-0 text-xs sm:text-sm px-1 sm:px-2 py-1.5 bg-transparent border-none focus:outline-none text-[#111822] placeholder:text-gray-400 font-medium"
               />
               <button
                 type="submit"
-                className="px-4 py-1.5 bg-[#07558F] text-white text-xs font-bold uppercase tracking-wider rounded-full hover:bg-[#054370] transition-colors cursor-pointer shrink-0"
+                className="px-3 sm:px-4 py-1.5 bg-[#07558F] text-white text-xs font-bold uppercase tracking-wider rounded-full hover:bg-[#054370] transition-colors cursor-pointer shrink-0"
               >
                 {t('nav.search')}
               </button>
               <button
                 type="button"
                 onClick={() => setSearchOpen(false)}
-                className="text-gray-400 hover:text-gray-600 p-1 cursor-pointer"
+                className="text-gray-400 hover:text-gray-600 p-1 cursor-pointer shrink-0"
                 aria-label="Close search"
               >
                 ✕
@@ -411,7 +478,22 @@ const Navbar = () => {
 
         {/* ── Concept 5: Mobile Drawer ── */}
         {mobileMenuOpen && (
-          <div className="xl:hidden absolute top-full left-0 right-0 mt-2 p-4 bg-white rounded-2xl shadow-2xl border border-[#DDDAD1]/80 space-y-2 z-50 text-[13px] animate-in fade-in slide-in-from-top-2 duration-150">
+          <div className="xl:hidden absolute top-full left-0 right-0 mt-2 p-3.5 sm:p-4 bg-white rounded-2xl shadow-2xl border border-[#DDDAD1]/80 space-y-2 z-50 text-[13px] max-h-[calc(100dvh-5.5rem)] overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-150">
+            {/* Home */}
+            <Link
+              to="/"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`p-2.5 rounded-xl font-semibold flex items-center justify-between transition-colors ${
+                isHomeActive ? 'bg-[#07558F]/10 text-[#07558F]' : 'hover:bg-neutral-100 text-[#111822]'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                {isHomeActive && <span className="w-1.5 h-1.5 rounded-full bg-[#B9923B]" />}
+                <span>{t('nav.home', 'Home')}</span>
+              </div>
+              <span className="material-symbols-outlined text-[16px] text-gray-400">chevron_right</span>
+            </Link>
+
             {/* About */}
             <Link
               to="/about"
@@ -457,6 +539,27 @@ const Navbar = () => {
               <span className="material-symbols-outlined text-[16px] text-gray-400">chevron_right</span>
             </Link>
 
+            {/* Dynamic Main Navbar Pages (Mobile) */}
+            {dynamicNav.main.map((pageLink) => {
+              const isActivePage = location.pathname === pageLink.to
+              return (
+                <Link
+                  key={pageLink.slug}
+                  to={pageLink.to}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`p-2.5 rounded-xl font-semibold flex items-center justify-between transition-colors ${
+                    isActivePage ? 'bg-[#07558F]/10 text-[#07558F]' : 'hover:bg-neutral-100 text-[#111822]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    {isActivePage && <span className="w-1.5 h-1.5 rounded-full bg-[#B9923B]" />}
+                    <span>{pageLink.label}</span>
+                  </div>
+                  <span className="material-symbols-outlined text-[16px] text-gray-400">chevron_right</span>
+                </Link>
+              )
+            })}
+
             {/* More Accordion for Mobile */}
             <div className="rounded-xl border border-[#DDDAD1]/60 overflow-hidden">
               <button
@@ -478,19 +581,19 @@ const Navbar = () => {
 
               {moreOpenMobile && (
                 <div className="p-2 space-y-1 bg-white border-t border-[#DDDAD1]/40">
-                  {MORE_ITEMS.map((item) => {
+                  {allMoreItems.map((item) => {
                     const isItemActive = !item.external && location.pathname.startsWith(item.to)
-                    const translatedLabel = t(`nav.${item.key}`, item.label)
-                    const translatedDesc = t(`nav.${item.key}Desc`, item.desc)
+                    const translatedLabel = item.isDynamic ? item.label : t(`nav.${item.key}`, item.label)
+                    const translatedDesc = item.isDynamic ? item.desc : t(`nav.${item.key}Desc`, item.desc)
                     const inner = (
-                      <div className={`p-2 rounded-lg flex items-center justify-between ${
+                      <div className={`p-2 rounded-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-2 ${
                         isItemActive ? 'bg-[#07558F]/10 text-[#07558F]' : 'hover:bg-neutral-50 text-gray-700'
                       }`}>
                         <div className="flex items-center gap-2.5">
-                          <span className="material-symbols-outlined text-[16px] text-[#07558F]">{item.icon}</span>
+                          <span className="material-symbols-outlined text-[16px] text-[#07558F] shrink-0">{item.icon}</span>
                           <span className="text-xs font-semibold">{translatedLabel}</span>
                         </div>
-                        <span className="text-[10px] text-gray-400">{translatedDesc}</span>
+                        <span className="text-[10px] text-gray-400 pl-6 sm:pl-0">{translatedDesc}</span>
                       </div>
                     )
 
@@ -583,7 +686,7 @@ const Navbar = () => {
             {/* Full-width CTA */}
             <div className="pt-2">
               <Link
-                to="/contact"
+                to="/enquiry"
                 onClick={() => setMobileMenuOpen(false)}
                 className="w-full py-3 bg-[#07558F] text-white rounded-full text-center block text-[13px] font-semibold uppercase tracking-wider hover:bg-[#054370] transition-colors shadow-sm"
               >

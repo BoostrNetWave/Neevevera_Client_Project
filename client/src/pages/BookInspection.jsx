@@ -5,6 +5,12 @@ import { Helmet } from 'react-helmet-async';
 import API from '../services/api';
 import { loadRazorpayScript } from '../utils/razorpay';
 
+const MAX_BOOKING_DATE_DEFAULT = '2030-12-31';
+
+function toIstDateKey(value) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(value));
+}
+
 const VISIT_TYPES = [
   { id: 'residential', label: 'Residential Construction / Villa', desc: 'New house, duplex, structural renovation' },
   { id: 'commercial', label: 'Commercial Building / Office', desc: 'Commercial complex, retail, showroom' },
@@ -31,8 +37,10 @@ export default function BookInspection() {
   // Slots State
   const [slots, setSlots] = useState([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
+  const [loadingDateSlots, setLoadingDateSlots] = useState(false);
   const [selectedSlotId, setSelectedSlotId] = useState(null);
   const [selectedDate, setSelectedDate] = useState('');
+  const [maxBookingDate, setMaxBookingDate] = useState(MAX_BOOKING_DATE_DEFAULT);
 
   // Customer & Project Info — pre-fill from URL params if coming from Contact page
   const [formData, setFormData] = useState({
@@ -57,6 +65,9 @@ export default function BookInspection() {
         const res = await API.get('/site-inspections/config');
         if (res.data?.success) {
           setConfig(res.data.data);
+          if (res.data.data?.maxBookingDate) {
+            setMaxBookingDate(res.data.data.maxBookingDate);
+          }
         }
       } catch (err) {
         console.error('Failed to load inspection config:', err);
@@ -111,11 +122,14 @@ export default function BookInspection() {
       const res = await API.get(`/site-inspections/slots?pinCode=${pin}`);
       if (res.data?.success) {
         const availableSlots = res.data.data || [];
+        if (res.data.maxBookingDate) setMaxBookingDate(res.data.maxBookingDate);
         setSlots(availableSlots);
         if (availableSlots.length > 0) {
-          // Default to the first date available
-          const firstDate = new Date(availableSlots[0].startTime).toISOString().split('T')[0];
+          // Default to the first date available in IST
+          const firstDate = toIstDateKey(availableSlots[0].startTime);
           setSelectedDate(firstDate);
+        } else {
+          setSelectedDate('');
         }
       }
     } catch (err) {
@@ -125,15 +139,48 @@ export default function BookInspection() {
     }
   };
 
-  // Group slots by Date (YYYY-MM-DD)
+  // Load slots for any custom date selected in the calendar (through 2030)
+  const handlePickCustomDate = async (chosenDate) => {
+    if (!chosenDate || !coverageInfo?.covered) return;
+    setSelectedDate(chosenDate);
+    setSelectedSlotId(null);
+
+    const pin = (coverageInfo.pinCode || pinCode).trim();
+    if (!pin) return;
+
+    setLoadingDateSlots(true);
+    try {
+      const res = await API.get(`/site-inspections/slots?pinCode=${pin}&date=${chosenDate}`);
+      if (res.data?.success) {
+        const dateSlots = res.data.data || [];
+        setSlots((prev) => {
+          const existingIds = new Set(prev.map((s) => s.id || s._id));
+          const merged = [...prev];
+          for (const slot of dateSlots) {
+            const sid = slot.id || slot._id;
+            if (!existingIds.has(sid)) merged.push(slot);
+          }
+          return merged.sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
+        });
+      }
+    } catch (err) {
+      console.error('Failed to load slots for date:', err);
+    } finally {
+      setLoadingDateSlots(false);
+    }
+  };
+
+  // Group slots by IST Date (YYYY-MM-DD)
   const slotsByDate = slots.reduce((acc, slot) => {
-    const d = new Date(slot.startTime).toISOString().split('T')[0];
+    const d = toIstDateKey(slot.startTime);
     if (!acc[d]) acc[d] = [];
     acc[d].push(slot);
     return acc;
   }, {});
 
   const datesList = Object.keys(slotsByDate).sort();
+  const todayIst = toIstDateKey(new Date());
+  const selectedDaySlots = selectedDate ? (slotsByDate[selectedDate] || []) : [];
 
   // Handle Form Change
   const handleChange = (e) => {
@@ -222,7 +269,7 @@ export default function BookInspection() {
         key: razorpayKeyId,
         amount: booking.amountPaise,
         currency: booking.currency || 'INR',
-        name: 'Neevevera Private Limited',
+        name: 'Neevevara Private Limited',
         description: `Site Inspection Token — Ref: ${booking.bookingRef}`,
         image: '/neevevara-logo.png',
         order_id: razorpayOrderId,
@@ -292,7 +339,7 @@ export default function BookInspection() {
   return (
     <>
       <Helmet>
-        <title>Book Expert Site Inspection | Neevevera Private Limited</title>
+        <title>Book Expert Site Inspection | Neevevara Private Limited</title>
         <meta
           name="description"
           content="Schedule a professional civil engineering site inspection for your residential, commercial, or marine infrastructure project. Certified structural engineers, precise layout evaluation, and soil assessment."
@@ -331,8 +378,8 @@ export default function BookInspection() {
                   or submit a general enquiry.
                 </p>
                 <div className="mt-3">
-                  <Link to="/contact" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-blue hover:underline">
-                    Contact Engineering Support &rarr;
+                  <Link to="/enquiry" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-blue hover:underline">
+                    Send an Enquiry &rarr;
                   </Link>
                 </div>
               </div>
@@ -343,12 +390,12 @@ export default function BookInspection() {
           <div className="bg-white rounded-3xl border border-border-neutral shadow-sm overflow-hidden">
             
             {/* Step 1: PIN Code & Service Coverage */}
-            <div className="p-6 sm:p-8 border-b border-border-neutral bg-surface-warm/40">
+            <div className="p-4 sm:p-6 md:p-8 border-b border-border-neutral bg-surface-warm/40">
               <div className="flex items-center gap-3 mb-4">
-                <span className="w-8 h-8 rounded-full bg-brand-blue text-white flex items-center justify-center font-bold text-sm">
+                <span className="w-8 h-8 rounded-full bg-brand-blue text-white flex items-center justify-center font-bold text-sm shrink-0">
                   1
                 </span>
-                <h2 className="text-xl font-display font-bold text-graphite">
+                <h2 className="text-lg sm:text-xl font-display font-bold text-graphite">
                   {t('bookInspection.step1')}
                 </h2>
               </div>
@@ -421,12 +468,12 @@ export default function BookInspection() {
 
             {/* Step 2: Slot Selection */}
             {coverageInfo && coverageInfo.covered && (
-              <div className="p-6 sm:p-8 border-b border-border-neutral">
+              <div className="p-4 sm:p-6 md:p-8 border-b border-border-neutral">
                 <div className="flex items-center gap-3 mb-4">
-                  <span className="w-8 h-8 rounded-full bg-brand-blue text-white flex items-center justify-center font-bold text-sm">
+                  <span className="w-8 h-8 rounded-full bg-brand-blue text-white flex items-center justify-center font-bold text-sm shrink-0">
                     2
                   </span>
-                  <h2 className="text-xl font-display font-bold text-graphite">
+                  <h2 className="text-lg sm:text-xl font-display font-bold text-graphite">
                     Select Appointment Date &amp; Time Window
                   </h2>
                 </div>
@@ -436,88 +483,132 @@ export default function BookInspection() {
                     <span className="inline-block w-6 h-6 border-2 border-brand-blue border-t-transparent rounded-full animate-spin mb-2"></span>
                     <p className="text-sm">Loading available engineer inspection slots...</p>
                   </div>
-                ) : datesList.length === 0 ? (
-                  <div className="p-6 rounded-2xl bg-surface-muted text-center text-soft-grey">
-                    <span className="material-symbols-outlined text-4xl text-soft-grey mb-2">event_busy</span>
-                    <p className="font-medium text-graphite">No open inspection slots currently listed for this area.</p>
-                    <p className="text-sm mt-1">Our engineering desk adds new slots every morning. Please check back shortly or call us.</p>
-                  </div>
                 ) : (
                   <div>
-                    {/* Date Selector Tabs */}
-                    <div className="flex gap-2 overflow-x-auto pb-3 mb-6 scrollbar-thin">
-                      {datesList.map((d) => {
-                        const dateObj = new Date(d);
-                        const isSelected = selectedDate === d;
-                        const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
-                        const monthName = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-
-                        return (
-                          <button
-                            key={d}
-                            type="button"
-                            onClick={() => setSelectedDate(d)}
-                            className={`px-4 py-3 rounded-2xl border text-center shrink-0 transition-all ${
-                              isSelected
-                                ? 'bg-brand-blue text-white border-brand-blue shadow-md'
-                                : 'bg-surface-warm/40 text-graphite border-border-neutral hover:border-brand-blue/40'
-                            }`}
-                          >
-                            <span className="block text-xs uppercase tracking-wider font-semibold opacity-80">
-                              {dayName}
-                            </span>
-                            <span className="block text-base font-bold mt-0.5">{monthName}</span>
-                          </button>
-                        );
-                      })}
+                    {/* Quick Date Picker (Any date through Dec 31, 2030) */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 p-3.5 rounded-2xl bg-surface-warm/50 border border-border-neutral">
+                      <div>
+                        <p className="text-xs font-bold text-graphite uppercase tracking-wider">
+                          Choose Any Visit Date
+                        </p>
+                        <p className="text-xs text-soft-grey mt-0.5">
+                          Select from upcoming dates below or pick any date through Dec 31, 2030.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <label htmlFor="custom-inspection-date" className="text-xs font-semibold text-graphite sr-only">
+                          Select inspection date
+                        </label>
+                        <input
+                          id="custom-inspection-date"
+                          type="date"
+                          min={todayIst}
+                          max={maxBookingDate}
+                          value={selectedDate || todayIst}
+                          onChange={(e) => handlePickCustomDate(e.target.value)}
+                          className="px-3.5 py-2 rounded-xl border border-border-neutral bg-white text-sm font-medium text-graphite focus:outline-none focus:ring-2 focus:ring-brand-blue/30 focus:border-brand-blue"
+                        />
+                      </div>
                     </div>
+
+                    {/* Date Selector Tabs */}
+                    {datesList.length > 0 && (
+                      <div className="flex gap-2 overflow-x-auto pb-3 mb-6 scrollbar-thin">
+                        {datesList.map((d) => {
+                          const dateObj = new Date(`${d}T12:00:00+05:30`);
+                          const isSelected = selectedDate === d;
+                          const dayName = dateObj.toLocaleDateString('en-IN', { weekday: 'short', timeZone: 'Asia/Kolkata' });
+                          const currentYear = Number(todayIst.slice(0, 4));
+                          const monthName = dateObj.toLocaleDateString('en-IN', {
+                            month: 'short',
+                            day: 'numeric',
+                            ...(dateObj.getFullYear() !== currentYear ? { year: '2-digit' } : {}),
+                            timeZone: 'Asia/Kolkata',
+                          });
+
+                          return (
+                            <button
+                              key={d}
+                              type="button"
+                              onClick={() => {
+                                setSelectedDate(d);
+                                setSelectedSlotId(null);
+                              }}
+                              className={`px-4 py-3 rounded-2xl border text-center shrink-0 transition-all ${
+                                isSelected
+                                  ? 'bg-brand-blue text-white border-brand-blue shadow-md'
+                                  : 'bg-surface-warm/40 text-graphite border-border-neutral hover:border-brand-blue/40'
+                              }`}
+                            >
+                              <span className="block text-xs uppercase tracking-wider font-semibold opacity-80">
+                                {dayName}
+                              </span>
+                              <span className="block text-base font-bold mt-0.5">{monthName}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
 
                     {/* Slots for Selected Date */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                      {(slotsByDate[selectedDate] || []).map((slot) => {
-                        const slotId = slot.id || slot._id;
-                        const isSelected = selectedSlotId === slotId;
-                        // API returns availableCount directly
-                        const remaining = slot.availableCount ?? 0;
-                        const isFull = remaining <= 0;
+                    {loadingDateSlots ? (
+                      <div className="py-10 text-center text-soft-grey">
+                        <span className="inline-block w-5 h-5 border-2 border-brand-blue border-t-transparent rounded-full animate-spin mb-2"></span>
+                        <p className="text-xs">Checking slots for {selectedDate}...</p>
+                      </div>
+                    ) : selectedDaySlots.length === 0 ? (
+                      <div className="p-6 rounded-2xl bg-surface-muted text-center text-soft-grey">
+                        <span className="material-symbols-outlined text-4xl text-soft-grey mb-2">event_busy</span>
+                        <p className="font-medium text-graphite">No open inspection slots available for {selectedDate || 'this date'}.</p>
+                        <p className="text-sm mt-1">Please choose another date from the calendar or quick tabs above.</p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        {selectedDaySlots.map((slot) => {
+                          const slotId = slot.id || slot._id;
+                          const isSelected = selectedSlotId === slotId;
+                          // API returns availableCount directly
+                          const remaining = slot.availableCount ?? 0;
+                          const isFull = remaining <= 0;
 
-                        return (
-                          <button
-                            key={slotId}
-                            type="button"
-                            disabled={isFull}
-                            onClick={() => setSelectedSlotId(slotId)}
-                            className={`p-4 rounded-2xl border text-left transition-all relative ${
-                              isSelected
-                                ? 'border-brand-blue ring-2 ring-brand-blue/20 bg-brand-blue/5'
-                                : isFull
-                                ? 'opacity-40 border-dashed border-border-neutral bg-gray-50 cursor-not-allowed'
-                                : 'border-border-neutral hover:border-brand-blue/50 bg-white'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between mb-1">
-                              <span className="font-bold text-graphite text-base">{slot.label}</span>
-                              {isSelected && (
-                                <span className="material-symbols-outlined text-brand-blue text-lg">check_circle</span>
-                              )}
-                            </div>
-                            <div className="flex items-center justify-between text-xs text-soft-grey mt-2">
-                              <span>
-                                {new Date(slot.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} -{' '}
-                                {new Date(slot.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                              </span>
-                              <span
-                                className={`px-2 py-0.5 rounded-full font-medium ${
-                                  remaining <= 1 ? 'bg-amber-100 text-amber-800' : 'bg-blue-50 text-brand-blue'
-                                }`}
-                              >
-                                {remaining} spot{remaining !== 1 ? 's' : ''} left
-                              </span>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
+                          return (
+                            <button
+                              key={slotId}
+                              type="button"
+                              disabled={isFull}
+                              onClick={() => setSelectedSlotId(slotId)}
+                              className={`p-4 rounded-2xl border text-left transition-all relative ${
+                                isSelected
+                                  ? 'border-brand-blue ring-2 ring-brand-blue/20 bg-brand-blue/5'
+                                  : isFull
+                                  ? 'opacity-40 border-dashed border-border-neutral bg-gray-50 cursor-not-allowed'
+                                  : 'border-border-neutral hover:border-brand-blue/50 bg-white'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between mb-1">
+                                <span className="font-bold text-graphite text-base">{slot.label}</span>
+                                {isSelected && (
+                                  <span className="material-symbols-outlined text-brand-blue text-lg">check_circle</span>
+                                )}
+                              </div>
+                              <div className="flex items-center justify-between text-xs text-soft-grey mt-2">
+                                <span>
+                                  {new Date(slot.startTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })} -{' '}
+                                  {new Date(slot.endTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full font-medium ${
+                                    remaining <= 1 ? 'bg-amber-100 text-amber-800' : 'bg-blue-50 text-brand-blue'
+                                  }`}
+                                >
+                                  {remaining} spot{remaining !== 1 ? 's' : ''} left
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -525,12 +616,12 @@ export default function BookInspection() {
 
             {/* Step 3: Customer & Site Details Form */}
             {coverageInfo && coverageInfo.covered && selectedSlotId && (
-              <form onSubmit={handleBookNow} className="p-6 sm:p-8">
+              <form onSubmit={handleBookNow} className="p-4 sm:p-6 md:p-8">
                 <div className="flex items-center gap-3 mb-6">
-                  <span className="w-8 h-8 rounded-full bg-brand-blue text-white flex items-center justify-center font-bold text-sm">
+                  <span className="w-8 h-8 rounded-full bg-brand-blue text-white flex items-center justify-center font-bold text-sm shrink-0">
                     3
                   </span>
-                  <h2 className="text-xl font-display font-bold text-graphite">
+                  <h2 className="text-lg sm:text-xl font-display font-bold text-graphite">
                     Project Details &amp; Contact Information
                   </h2>
                 </div>
@@ -644,17 +735,17 @@ export default function BookInspection() {
                 </div>
 
                 {/* Token Amount & Policy Card */}
-                <div className="mt-8 p-6 rounded-2xl bg-surface-warm border border-border-neutral">
+                <div className="mt-8 p-4 sm:p-6 rounded-2xl bg-surface-warm border border-border-neutral">
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-border-neutral/60 pb-5">
                     <div>
                       <h4 className="font-display font-bold text-graphite text-base">
                         Site Inspection Booking Token
                       </h4>
                       <p className="text-xs text-soft-grey mt-0.5">
-                        100% adjustable against your final construction / design contract quotation with Neevevera.
+                        100% adjustable against your final construction / design contract quotation with Neevevara.
                       </p>
                     </div>
-                    <div className="text-right">
+                    <div className="text-left sm:text-right shrink-0">
                       <span className="text-2xl font-display font-extrabold text-brand-blue">
                         ₹{tokenInr}
                       </span>
@@ -766,7 +857,7 @@ export default function BookInspection() {
               <span className="material-symbols-outlined text-brand-blue text-3xl mb-3">price_check</span>
               <h4 className="font-display font-bold text-graphite text-base">100% Token Credit</h4>
               <p className="text-xs text-soft-grey mt-1 leading-relaxed">
-                The entire inspection token is credited against your billing when you initiate construction with Neevevera.
+                The entire inspection token is credited against your billing when you initiate construction with Neevevara.
               </p>
             </div>
           </div>

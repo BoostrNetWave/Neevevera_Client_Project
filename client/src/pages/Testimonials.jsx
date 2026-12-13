@@ -4,7 +4,7 @@ import { FiCheckCircle, FiShield, FiArrowRight } from 'react-icons/fi'
 import { testimonials as mockTestimonials } from '../data/mockData'
 import axios from 'axios'
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+const API = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
 
 const Testimonials = () => {
   const [liveTestimonials, setLiveTestimonials] = useState([])
@@ -39,23 +39,23 @@ const Testimonials = () => {
   return (
     <div className="w-full bg-[#FAF9F6] text-[#171717]">
       {/* ── Header ── */}
-      <section className="border-b border-[#D8D8D2] pt-10 pb-12 bg-gradient-to-b from-[#F2EFE9]/70 to-[#FAF9F6]">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10">
+      <section className="border-b border-[#D8D8D2] pt-10 pb-10 sm:pb-12 bg-gradient-to-b from-[#F2EFE9]/70 to-[#FAF9F6]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
           <div className="text-[11px] font-medium tracking-widest uppercase text-[#07558F] font-bold mb-2">
             CLIENT ENDORSEMENTS
           </div>
-          <h1 className="font-display text-4xl sm:text-5xl font-extrabold text-[#111822] tracking-tight">
+          <h1 className="font-display text-3xl sm:text-5xl font-extrabold text-[#111822] tracking-tight">
             Client Testimonials &amp; Site Audits
           </h1>
           <p className="text-sm sm:text-base text-[#444440] mt-3 max-w-2xl font-light">
-            Direct assessments from institutional developers, public works departments, and industrial plant directors who have commissioned Neevevera for their structural projects.
+            Direct assessments from institutional developers, public works departments, and industrial plant directors who have commissioned Neevevara for their structural projects.
           </p>
         </div>
       </section>
 
       {/* ── Testimonials Grid ── */}
-      <section className="py-16">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10">
+      <section className="py-12 sm:py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {allTestimonials.map((t) => (
               <div
@@ -102,7 +102,7 @@ const Testimonials = () => {
           </div>
 
           <Link
-            to="/contact"
+            to="/enquiry"
             className="px-6 py-3 bg-[#07558F] text-white font-medium text-xs font-bold uppercase tracking-wider shrink-0"
           >
             Start Your Project

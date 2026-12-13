@@ -143,6 +143,63 @@ describe('Site Inspection Booking & Payments API', () => {
       expect(res.body.data.length).toBe(1);
       expect(res.body.data[0].label).toBe('Morning Window');
     });
+
+    test('Auto-provisions rolling daily slots when DB has no future slots for covered PIN', async () => {
+      await SiteInspectionSettings.create({
+        key: 'global_site_inspection_settings',
+        bookingEnabled: true,
+      });
+
+      await ServiceArea.create({
+        pincode: '752054',
+        district: 'Khordha',
+        state: 'Odisha',
+        status: 'covered',
+        isActive: true,
+      });
+
+      const res = await request(app).get('/api/site-inspections/slots?pinCode=752054');
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.maxBookingDate).toBe('2030-12-31');
+      expect(res.body.data.length).toBeGreaterThan(0);
+    });
+
+    test('Auto-provisions and respects blocks for any chosen date up through 2030-12-31', async () => {
+      await SiteInspectionSettings.create({
+        key: 'global_site_inspection_settings',
+        bookingEnabled: true,
+      });
+
+      await ServiceArea.create({
+        pincode: '752054',
+        district: 'Khordha',
+        state: 'Odisha',
+        status: 'covered',
+        isActive: true,
+      });
+
+      // Block the 09:00 IST Morning window on 2030-12-30
+      await InspectionSlot.create({
+        startTime: new Date('2030-12-30T09:00:00.000+05:30'),
+        endTime: new Date('2030-12-30T11:00:00.000+05:30'),
+        capacity: 3,
+        isBlocked: true,
+        label: 'Morning (9 AM to 11 AM)',
+      });
+
+      const res = await request(app).get('/api/site-inspections/slots?pinCode=752054&date=2030-12-30');
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      // 3 of the 4 standard windows should be returned (09:00 stays blocked)
+      expect(res.body.data.length).toBe(3);
+      expect(res.body.data.some((s) => s.label.startsWith('Morning'))).toBe(false);
+
+      // Dates past 2030 return empty
+      const resPast = await request(app).get('/api/site-inspections/slots?pinCode=752054&date=2031-01-05');
+      expect(resPast.status).toBe(200);
+      expect(resPast.body.data.length).toBe(0);
+    });
   });
 
   describe('POST /api/site-inspections/bookings (Slot Reservation)', () => {

@@ -16,7 +16,17 @@ import {
   FiAlertCircle,
   FiCalendar,
   FiCopy,
+  FiEye,
 } from 'react-icons/fi';
+
+const PARTNER_STATUS_OPTIONS = [
+  { value: 'all', label: 'All Statuses' },
+  { value: 'pending_approval', label: 'Pending Approval' },
+  { value: 'pending_email', label: 'Awaiting Email Verification' },
+  { value: 'approved', label: 'Approved' },
+  { value: 'rejected', label: 'Rejected' },
+  { value: 'suspended', label: 'Suspended' },
+];
 
 export default function MarketingPartners() {
   const [activeTab, setActiveTab] = useState('applications'); // 'applications' | 'partners' | 'enquiries' | 'incentives'
@@ -28,7 +38,16 @@ export default function MarketingPartners() {
   const [counts, setCounts] = useState({ pendingApproval: 0, approved: 0 });
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [copiedCode, setCopiedCode] = useState('');
+  const [detailModal, setDetailModal] = useState({
+    open: false,
+    loading: false,
+    error: '',
+    partner: null,
+    enquiries: [],
+    incentives: [],
+  });
 
   // Modals
   const [actionModal, setActionModal] = useState({ open: false, type: '', partner: null, reason: '' });
@@ -52,7 +71,10 @@ export default function MarketingPartners() {
     setLoading(true);
     try {
       const res = await adminApi.get('/partners/admin', {
-        params: { search: search.trim() },
+        params: {
+          search: search.trim(),
+          ...(statusFilter && statusFilter !== 'all' ? { status: statusFilter } : {}),
+        },
       });
       if (res.data?.success) {
         setPartners(res.data.partners || []);
@@ -63,7 +85,43 @@ export default function MarketingPartners() {
     } finally {
       setLoading(false);
     }
-  }, [search]);
+  }, [search, statusFilter]);
+
+  const openPartnerDetail = async (partnerId) => {
+    setDetailModal({
+      open: true,
+      loading: true,
+      error: '',
+      partner: null,
+      enquiries: [],
+      incentives: [],
+    });
+    try {
+      const res = await adminApi.get(`/partners/admin/${partnerId}`);
+      if (res.data?.success) {
+        setDetailModal({
+          open: true,
+          loading: false,
+          error: '',
+          partner: res.data.partner,
+          enquiries: res.data.enquiries || [],
+          incentives: res.data.incentives || [],
+        });
+      } else {
+        setDetailModal((prev) => ({
+          ...prev,
+          loading: false,
+          error: res.data?.error || 'Unable to load partner details.',
+        }));
+      }
+    } catch (err) {
+      setDetailModal((prev) => ({
+        ...prev,
+        loading: false,
+        error: err.response?.data?.error || 'Unable to load partner details.',
+      }));
+    }
+  };
 
   // Fetch referred enquiries
   const fetchEnquiries = useCallback(async () => {
@@ -259,7 +317,10 @@ export default function MarketingPartners() {
   };
 
   const applicationsList = partners.filter((p) => p.status === 'pending_approval' || p.status === 'pending_email');
-  const activePartnersList = partners.filter((p) => p.status === 'approved' || p.status === 'suspended');
+  const activePartnersList =
+    statusFilter && statusFilter !== 'all'
+      ? partners
+      : partners.filter((p) => p.status !== 'pending_email' && p.status !== 'pending_approval');
 
   return (
     <div className="space-y-6">
@@ -362,10 +423,10 @@ export default function MarketingPartners() {
         </button>
       </div>
 
-      {/* ── Search Bar (for partner views) ── */}
+      {/* ── Search & Status Filter Bar (for partner views) ── */}
       {(activeTab === 'applications' || activeTab === 'partners') && (
-        <div className="flex items-center gap-3">
-          <div className="relative flex-1 max-w-md">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[220px] max-w-md">
             <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm" />
             <input
               type="text"
@@ -375,6 +436,19 @@ export default function MarketingPartners() {
               className="w-full pl-9 pr-3.5 py-2 bg-white border border-border-neutral rounded-xl text-xs focus:outline-none focus:border-brand-blue"
             />
           </div>
+          {activeTab === 'partners' && (
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-3 py-2 bg-white border border-border-neutral rounded-xl text-xs focus:outline-none focus:border-brand-blue"
+            >
+              {PARTNER_STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          )}
           <button
             type="button"
             onClick={fetchPartners}
@@ -444,6 +518,13 @@ export default function MarketingPartners() {
                         )}
                       </td>
                       <td className="p-3.5 text-right space-x-2">
+                        <button
+                          type="button"
+                          onClick={() => openPartnerDetail(p._id)}
+                          className="px-2.5 py-1.5 bg-white border border-border-neutral text-graphite rounded-lg text-xs font-semibold hover:border-brand-blue inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <FiEye size={12} /> Details
+                        </button>
                         <button
                           type="button"
                           onClick={() => setActionModal({ open: true, type: 'approve', partner: p, reason: '' })}
@@ -538,13 +619,32 @@ export default function MarketingPartners() {
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                             Active
                           </span>
+                        ) : p.status === 'rejected' ? (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">
+                            Rejected
+                          </span>
+                        ) : p.status === 'pending_approval' ? (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                            Pending Approval
+                          </span>
+                        ) : p.status === 'pending_email' ? (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                            Awaiting Email
+                          </span>
                         ) : (
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
                             Suspended
                           </span>
                         )}
                       </td>
-                      <td className="p-3.5 text-right">
+                      <td className="p-3.5 text-right space-x-2">
+                        <button
+                          type="button"
+                          onClick={() => openPartnerDetail(p._id)}
+                          className="px-2.5 py-1 bg-white border border-border-neutral text-graphite rounded text-xs font-semibold hover:border-brand-blue inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <FiEye size={12} /> View Details
+                        </button>
                         {p.status === 'approved' ? (
                           <button
                             type="button"
@@ -559,7 +659,7 @@ export default function MarketingPartners() {
                             onClick={() => setActionModal({ open: true, type: 'approve', partner: p, reason: '' })}
                             className="px-3 py-1 bg-brand-blue text-white rounded text-xs font-semibold hover:bg-brand-blue-hover cursor-pointer"
                           >
-                            Reactivate
+                            {p.status === 'suspended' ? 'Reactivate' : 'Approve'}
                           </button>
                         )}
                       </td>
@@ -752,7 +852,7 @@ export default function MarketingPartners() {
               <p className="text-xs text-gray-600 mt-0.5">
                 {settings?.isIncentiveCalculationActive
                   ? 'Financial incentive calculations are active. Conversions will generate accrual ledger entries.'
-                  : 'Incentive financial calculations are disabled pending written client approval. Conversions are recorded for audit only. Contact the Neevevera directorate to enable.'}
+                  : 'Incentive financial calculations are disabled pending written client approval. Conversions are recorded for audit only. Contact the Neevevara directorate to enable.'}
               </p>
             </div>
           </div>
@@ -1037,6 +1137,172 @@ export default function MarketingPartners() {
                 {actionLoading ? 'Updating...' : 'Record Paid'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Partner Detail Modal (Profile, Referrals, Enquiries & Incentives) ── */}
+      {detailModal.open && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex justify-end">
+          <div className="w-full max-w-2xl bg-white h-full overflow-y-auto shadow-xl p-6 space-y-6">
+            <div className="flex items-start justify-between gap-4 pb-4 border-b border-border-neutral">
+              <div>
+                <h2 className="font-display text-xl font-bold text-graphite">
+                  {detailModal.partner?.name || 'Partner Details'}
+                </h2>
+                {detailModal.partner && (
+                  <p className="text-xs text-soft-grey mt-0.5 capitalize">
+                    {detailModal.partner.partnerType} • Status: {detailModal.partner.status?.replace(/_/g, ' ')}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setDetailModal({ open: false, loading: false, error: '', partner: null, enquiries: [], incentives: [] })
+                }
+                className="p-1 text-soft-grey hover:text-graphite"
+              >
+                <FiX size={20} />
+              </button>
+            </div>
+
+            {detailModal.loading ? (
+              <div className="py-12 text-center text-xs text-soft-grey">Loading partner profile...</div>
+            ) : detailModal.error ? (
+              <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700">
+                {detailModal.error}
+              </div>
+            ) : detailModal.partner ? (
+              <div className="space-y-6 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#FAF9F6] p-4 rounded-xl border border-border-neutral">
+                  <div className="space-y-1.5">
+                    <div><span className="text-soft-grey">Full Name:</span> <strong>{detailModal.partner.name}</strong></div>
+                    <div><span className="text-soft-grey">Phone:</span> <span className="font-mono">{detailModal.partner.phone}</span></div>
+                    <div><span className="text-soft-grey">Email:</span> {detailModal.partner.email}</div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div><span className="text-soft-grey">Location:</span> {detailModal.partner.city} ({detailModal.partner.pin})</div>
+                    <div><span className="text-soft-grey">Registered:</span> {detailModal.partner.createdAt ? new Date(detailModal.partner.createdAt).toLocaleDateString() : '—'}</div>
+                    {detailModal.partner.referralCode && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-soft-grey">Referral Code:</span>
+                        <span className="font-mono font-bold text-brand-blue">{detailModal.partner.referralCode}</span>
+                        <button
+                          type="button"
+                          onClick={() => copyReferralLink(detailModal.partner.referralCode)}
+                          className="text-[11px] text-brand-blue underline"
+                        >
+                          {copiedCode === detailModal.partner.referralCode ? 'Copied' : 'Copy Link'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  {(detailModal.partner.rejectionReason || detailModal.partner.suspendedReason) && (
+                    <div className="sm:col-span-2 text-red-700 bg-red-50 p-2.5 rounded border border-red-200">
+                      <strong>Reason:</strong> {detailModal.partner.rejectionReason || detailModal.partner.suspendedReason}
+                    </div>
+                  )}
+                </div>
+
+                {/* Quick Actions inside Detail Drawer */}
+                <div className="flex flex-wrap gap-2">
+                  {detailModal.partner.status !== 'approved' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = detailModal.partner;
+                        setDetailModal((prev) => ({ ...prev, open: false }));
+                        setActionModal({ open: true, type: 'approve', partner: target, reason: '' });
+                      }}
+                      className="px-4 py-2 bg-brand-blue text-white rounded-xl font-semibold"
+                    >
+                      Approve Partner
+                    </button>
+                  )}
+                  {detailModal.partner.status === 'approved' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = detailModal.partner;
+                        setDetailModal((prev) => ({ ...prev, open: false }));
+                        setActionModal({ open: true, type: 'suspend', partner: target, reason: '' });
+                      }}
+                      className="px-4 py-2 bg-white border border-amber-300 text-amber-800 rounded-xl font-semibold"
+                    >
+                      Suspend Partner
+                    </button>
+                  )}
+                  {detailModal.partner.status !== 'rejected' && detailModal.partner.status !== 'approved' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = detailModal.partner;
+                        setDetailModal((prev) => ({ ...prev, open: false }));
+                        setActionModal({ open: true, type: 'reject', partner: target, reason: '' });
+                      }}
+                      className="px-4 py-2 bg-white border border-red-200 text-red-600 rounded-xl font-semibold"
+                    >
+                      Reject Application
+                    </button>
+                  )}
+                </div>
+
+                {/* Associated Enquiries */}
+                <div className="space-y-2">
+                  <h3 className="font-display font-bold text-sm text-graphite">
+                    Referred Enquiries ({detailModal.enquiries.length})
+                  </h3>
+                  {detailModal.enquiries.length === 0 ? (
+                    <p className="text-soft-grey bg-[#FAF9F6] p-3 rounded border border-border-neutral">
+                      No referred enquiries associated with this partner yet.
+                    </p>
+                  ) : (
+                    <div className="border border-border-neutral rounded-xl overflow-hidden divide-y divide-border-neutral">
+                      {detailModal.enquiries.map((enq) => (
+                        <div key={enq._id} className="p-3 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-semibold text-graphite">{enq.name}</div>
+                            <div className="text-soft-grey">{enq.email} • {enq.phone}</div>
+                          </div>
+                          <span className="px-2 py-0.5 rounded bg-neutral-100 font-mono text-[10px] uppercase">
+                            {enq.conversionStatus === 'converted' ? 'Converted' : enq.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Associated Incentives */}
+                <div className="space-y-2">
+                  <h3 className="font-display font-bold text-sm text-graphite">
+                    Incentives ({detailModal.incentives.length})
+                  </h3>
+                  {detailModal.incentives.length === 0 ? (
+                    <p className="text-soft-grey bg-[#FAF9F6] p-3 rounded border border-border-neutral">
+                      No incentive ledger records for this partner yet.
+                    </p>
+                  ) : (
+                    <div className="border border-border-neutral rounded-xl overflow-hidden divide-y divide-border-neutral">
+                      {detailModal.incentives.map((inc) => (
+                        <div key={inc._id} className="p-3 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-mono font-bold text-graphite">
+                              ₹{((inc.amountPaise || 0) / 100).toLocaleString('en-IN')}
+                            </div>
+                            <div className="text-soft-grey uppercase text-[10px]">{inc.eventType}</div>
+                          </div>
+                          <span className="px-2 py-0.5 rounded bg-neutral-100 font-semibold">
+                            {inc.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
       )}

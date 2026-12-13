@@ -5,7 +5,7 @@ import { FiArrowRight, FiSearch, FiSliders, FiCheckCircle } from 'react-icons/fi
 import axios from 'axios'
 import { projects as mockProjects } from '../data/mockData'
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+const API = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
 
 const Projects = () => {
   const { t } = useTranslation('common')
@@ -108,20 +108,20 @@ const Projects = () => {
           PAGE HEADER (Matching exact reference screenshot)
           ───────────────────────────────────────────────────────────── */}
       <section className="border-b border-[#D8D8D2] pt-8 pb-10 bg-gradient-to-b from-[#F2EFE9]/70 to-[#FAF9F6]">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
               <div className="text-[11px] font-medium tracking-widest uppercase text-[#07558F] font-bold mb-2">
                 CIVIL INDEX // PORTFOLIO DIRECTORY
               </div>
-              <h1 className="font-display text-4xl sm:text-5xl font-extrabold text-[#111822] tracking-tight">
+              <h1 className="font-display text-3xl sm:text-5xl font-extrabold text-[#111822] tracking-tight">
                 Our Project Portfolio
               </h1>
               <p className="text-sm sm:text-base text-[#444440] mt-2 max-w-2xl font-light">
-                Explore Neevevera's executed and ongoing civil undertakings, industrial hubs, commercial cores, and infrastructure corridors.
+                Explore Neevevara's executed and ongoing civil undertakings, industrial hubs, commercial cores, and infrastructure corridors.
               </p>
             </div>
-            <div className="text-right font-medium text-[11px] text-[#6B6B67] space-y-1">
+            <div className="text-left md:text-right font-medium text-[11px] text-[#6B6B67] space-y-1">
               <div>PROJECT REGISTRY 2025</div>
               <div>ORDER REF: <span className="font-bold text-[#111822]">NV-PRJ-09/24</span></div>
             </div>
@@ -130,10 +130,10 @@ const Projects = () => {
       </section>
 
       {/* ─────────────────────────────────────────────────────────────
-          CONTROL / FILTER BAR (Matching reference screenshot exactly)
+          CONTROL / FILTER BAR
           ───────────────────────────────────────────────────────────── */}
-      <section className="border-b border-[#D8D8D2] bg-white sticky top-20 z-30 shadow-2xs">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10 py-4 space-y-4">
+      <section className="border-b border-[#D8D8D2] bg-white md:sticky md:top-[90px] z-30 shadow-2xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-4 space-y-4">
 
           {/* Classification Pills & Counter */}
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -247,16 +247,13 @@ const Projects = () => {
                   className="border border-[#D8D8D2] bg-white hover:border-[#111822] transition-all flex flex-col justify-between overflow-hidden group shadow-2xs hover:shadow-md"
                 >
                   <div>
-                    {/* Visual with Code & Badge */}
+                    {/* Visual with Status Badge */}
                     <div className="relative aspect-[16/10] w-full overflow-hidden bg-neutral-900">
                       <img
                         src={p.coverImage}
                         alt={p.name}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
-                      <div className="absolute top-3 left-3 bg-black/80 backdrop-blur-sm text-white font-medium text-[10px] px-2.5 py-0.5 uppercase tracking-wider">
-                        {p.projectCode || p.slug.split('-')[0].toUpperCase()}
-                      </div>
 
                       {/* Status badge with appropriate color */}
                       <div className="absolute bottom-3 right-3 bg-white/95 backdrop-blur-sm text-[#111822] font-medium text-[10px] font-bold px-2 py-0.5 uppercase tracking-wider border border-[#D8D8D2] flex items-center gap-1.5">

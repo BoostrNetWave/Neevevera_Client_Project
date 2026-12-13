@@ -2,7 +2,7 @@ async function testContact() {
   try {
     const data = {
       name: 'Client Demo Tester',
-      email: 'demo@neevevera.com',
+      email: 'demo@neevevara.com',
       phone: '+919999999999',
       organization: 'Demo Org',
       serviceCategory: 'Tender / RFQ Submission',

@@ -4,7 +4,7 @@ import mongoose from 'mongoose';
  * Researcher.js — Civil Researcher and Academic Collaborator Model.
  *
  * Captures qualifications, research interests, proposal documents,
- * and review workflow for technical collaboration with Neevevera R&D.
+ * and review workflow for technical collaboration with Neevevara R&D.
  */
 const researcherSchema = new mongoose.Schema(
   {

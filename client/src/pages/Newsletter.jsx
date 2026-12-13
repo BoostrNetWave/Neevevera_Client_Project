@@ -5,7 +5,7 @@ import { newsletters as mockNewsletters } from '../data/mockData'
 import { useFormSubmit } from '../hooks/useFormSubmit'
 import axios from 'axios'
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+const API = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
 
 const Newsletter = () => {
   const { submit, status, errorMsg } = useFormSubmit('/api/newsletter/subscribe')
@@ -45,15 +45,12 @@ const Newsletter = () => {
   return (
     <div className="w-full bg-[#FAF9F6] text-[#171717]">
       <Helmet>
-        <title>Engineering Newsletter & Field Notes | Neevevera</title>
-        <meta name="description" content="Subscribe to Neevevera's monthly civil engineering bulletin covering DSR schedules, material pricing and construction methodology updates." />
+        <title>Engineering Newsletter & Field Notes | Neevevara</title>
+        <meta name="description" content="Subscribe to Neevevara's monthly civil engineering bulletin covering DSR schedules, material pricing and construction methodology updates." />
       </Helmet>
       {/* ── Header ── */}
       <section className="border-b border-[#D8D8D2] pt-10 pb-12 bg-gradient-to-b from-[#F2EFE9]/70 to-[#FAF9F6]">
         <div className="max-w-7xl mx-auto px-6 lg:px-10">
-          <div className="text-[11px] font-medium tracking-widest uppercase text-[#07558F] font-bold mb-2">
-            15 // PUBLICATIONS DESK
-          </div>
           <h1 className="font-display text-4xl sm:text-5xl font-extrabold text-[#111822] tracking-tight">
             Field Notes &amp; Engineering Bulletin
           </h1>
@@ -71,13 +68,13 @@ const Newsletter = () => {
               Subscribe to the Monthly Regional Civil Bulletin
             </h2>
             <p className="text-xs text-[#6B6B67] font-medium mt-1">
-              Curated by the Neevevera Technical Evaluation Cell. No marketing spam.
+              Curated by the Neevevara Technical Evaluation Cell. No marketing spam.
             </p>
 
             {status === 'success' ? (
               <div className="mt-4 p-4 bg-emerald-50 border border-emerald-200 text-xs font-medium text-[#075638] flex items-center gap-2">
                 <FiCheckCircle size={16} />
-                <span>You have been subscribed to our monthly engineering intelligence dispatch.</span>
+                <span>You have been subscribed to our monthly engineering updates.</span>
               </div>
             ) : (
               <>

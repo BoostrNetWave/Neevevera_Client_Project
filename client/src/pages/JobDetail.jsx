@@ -14,7 +14,7 @@ const JobDetail = () => {
   useEffect(() => {
     const fetchJob = async () => {
       try {
-        const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+        const API = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
         const res = await axios.get(`${API}/careers/${slug}`)
         if (res.data.success && res.data.data) {
           setJob(res.data.data)
@@ -58,10 +58,10 @@ const JobDetail = () => {
   return (
     <div className="w-full bg-[#FAF9F6] text-[#171717]">
       <Helmet>
-        <title>{job.title} — Careers | Neevevera Private Limited</title>
-        <meta name="description" content={job.description || `Apply for ${job.title} in ${job.location} with Neevevera.`} />
-        <meta property="og:title" content={`${job.title} | Neevevera Careers`} />
-        <meta property="og:description" content={job.description || `Apply for ${job.title} in ${job.location} with Neevevera.`} />
+        <title>{job.title} — Careers | Neevevara Private Limited</title>
+        <meta name="description" content={job.description || `Apply for ${job.title} in ${job.location} with Neevevara.`} />
+        <meta property="og:title" content={`${job.title} | Neevevara Careers`} />
+        <meta property="og:description" content={job.description || `Apply for ${job.title} in ${job.location} with Neevevara.`} />
       </Helmet>
       {/* ── Breadcrumb ── */}
       <div className="border-b border-[#D8D8D2] bg-[#F2EFE9] py-3">
@@ -118,6 +118,36 @@ const JobDetail = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
           {/* Main 8 cols */}
           <div className="lg:col-span-8 space-y-10">
+            {Array.isArray(job.requiredSkills) && job.requiredSkills.length > 0 && (
+              <div>
+                <h2 className="font-display text-2xl font-bold text-[#111822] pb-3 border-b border-[#D8D8D2]">
+                  Required Skills
+                </h2>
+                <ul className="mt-4 list-disc pl-5 space-y-2 text-sm text-[#444440]">
+                  {job.requiredSkills
+                    .flatMap((entry) => String(entry || '').split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean))
+                    .map((skill, i) => (
+                      <li key={i}>{skill}</li>
+                    ))}
+                </ul>
+              </div>
+            )}
+
+            {Array.isArray(job.preferredSkills) && job.preferredSkills.length > 0 && (
+              <div>
+                <h2 className="font-display text-2xl font-bold text-[#111822] pb-3 border-b border-[#D8D8D2]">
+                  Preferred Skills
+                </h2>
+                <ul className="mt-4 list-disc pl-5 space-y-2 text-sm text-[#444440]">
+                  {job.preferredSkills
+                    .flatMap((entry) => String(entry || '').split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean))
+                    .map((skill, i) => (
+                      <li key={i}>{skill}</li>
+                    ))}
+                </ul>
+              </div>
+            )}
+
             <div>
               <h2 className="font-display text-2xl font-bold text-[#111822] pb-3 border-b border-[#D8D8D2]">
                 Key Responsibilities

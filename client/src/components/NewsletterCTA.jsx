@@ -16,8 +16,8 @@ const NewsletterCTA = () => {
 
   return (
     <section className="py-16 border-b border-[#D8D8D2]" id="newsletter-digest">
-      <div className="max-w-7xl mx-auto px-6 lg:px-10">
-        <div className="bg-[#111822] text-white rounded-sm p-8 lg:p-12 relative overflow-hidden shadow-lg">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
+        <div className="bg-[#111822] text-white rounded-sm p-5 sm:p-8 lg:p-12 relative overflow-hidden shadow-lg">
           {/* Grid wireframe pattern */}
           <div className="absolute right-0 top-0 bottom-0 w-1/3 opacity-5 pointer-events-none hidden lg:block">
             <svg className="w-full h-full" fill="none" stroke="currentColor">
@@ -95,7 +95,7 @@ const NewsletterCTA = () => {
                     className="mt-0.5 rounded text-[#B9923B]" 
                   />
                   <label className="text-[11px] text-white/60 leading-tight">
-                    I consent to receive technical engineering briefs per Neevevera's Privacy and Statutory Information Policy. Unsubscribe at any time.
+                    I consent to receive technical engineering briefs per Neevevara's Privacy and Statutory Information Policy. Unsubscribe at any time.
                   </label>
                 </div>
               </form>

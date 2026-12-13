@@ -5,12 +5,18 @@ import PartnerSettings from '../models/PartnerSettings.js';
 import Enquiry from '../models/Enquiry.js';
 import sendEmail from '../utils/mailer.js';
 import {
+  escapeHtml,
+  notifyPartnerVerifiedToAdmin,
+  notifyPartnerDecision,
+} from '../utils/emailNotifications.js';
+import {
   normalizePhone,
   normalizeEmail,
   generateUniqueReferralCode,
   generateVerificationToken,
   verifyApprovedPartnerCode,
 } from '../utils/referralAttribution.js';
+import { escapeRegex } from '../utils/sanitize.js';
 
 // Feature flag helper
 export function isPartnerFeatureEnabled() {
@@ -105,12 +111,12 @@ export const registerPartner = async (req, res) => {
   // Send verification email
   await sendEmail({
     to: cleanEmail,
-    subject: 'Verify your Neevevera Marketing Partner application',
-    text: `Hello ${partner.name},\n\nPlease verify your email to complete your marketing partner registration:\n${verifyUrl}\n\nThis link is valid for 24 hours.\n\nBest regards,\nNeevevera Directorate`,
+    subject: 'Verify your Neevevara Marketing Partner application',
+    text: `Hello ${partner.name},\n\nPlease verify your email to complete your marketing partner registration:\n${verifyUrl}\n\nThis link is valid for 24 hours.\n\nBest regards,\nNeevevara Directorate`,
     html: `
       <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-        <h2 style="color: #07558F;">Welcome to Neevevera Marketing Partners</h2>
-        <p>Dear ${partner.name},</p>
+        <h2 style="color: #07558F;">Welcome to Neevevara Marketing Partners</h2>
+        <p>Dear ${escapeHtml(partner.name)},</p>
         <p>Thank you for registering. Please verify your email address to submit your application for review:</p>
         <div style="margin: 25px 0;">
           <a href="${verifyUrl}" style="background-color: #07558F; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
@@ -162,6 +168,7 @@ export const verifyPartnerEmail = async (req, res) => {
   partner.verificationTokenHash = undefined;
   partner.verificationTokenExpiresAt = undefined;
   await partner.save();
+  notifyPartnerVerifiedToAdmin(partner);
 
   res.json({
     success: true,
@@ -232,7 +239,7 @@ export const getAdminPartners = async (req, res) => {
   }
 
   if (search && search.trim()) {
-    const s = search.trim();
+    const s = escapeRegex(search);
     filter.$or = [
       { name: new RegExp(s, 'i') },
       { email: new RegExp(s, 'i') },
@@ -321,12 +328,12 @@ export const updatePartnerStatus = async (req, res) => {
 
     await sendEmail({
       to: partner.email,
-      subject: 'Your Neevevera Marketing Partner application is approved!',
-      text: `Hello ${partner.name},\n\nYour application has been approved.\nYour unique referral code is: ${partner.referralCode}\nYour referral link is: ${refUrl}\n\nShare this link with prospective construction and civil engineering clients to earn approved incentives upon verified project contract.\n\nBest regards,\nNeevevera Directorate`,
+      subject: 'Your Neevevara Marketing Partner application is approved!',
+      text: `Hello ${partner.name},\n\nYour application has been approved.\nYour unique referral code is: ${partner.referralCode}\nYour referral link is: ${refUrl}\n\nShare this link with prospective construction and civil engineering clients to earn approved incentives upon verified project contract.\n\nBest regards,\nNeevevara Directorate`,
       html: `
         <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
           <h2 style="color: #07558F;">Application Approved</h2>
-          <p>Dear ${partner.name},</p>
+          <p>Dear ${escapeHtml(partner.name)},</p>
           <p>Congratulations! Your marketing partner registration is approved.</p>
           <div style="background-color: #FAF9F6; border: 1px solid #DDDAD1; padding: 15px; border-radius: 8px; margin: 20px 0;">
             <p style="margin: 0 0 8px 0; font-size: 13px; color: #666;">YOUR UNIQUE REFERRAL CODE:</p>
@@ -355,6 +362,7 @@ export const updatePartnerStatus = async (req, res) => {
     partner.rejectedBy = req.user._id;
     partner.rejectionReason = reason.trim();
     await partner.save();
+    notifyPartnerDecision(partner, 'reject', partner.rejectionReason);
 
     return res.json({
       success: true,
@@ -372,6 +380,7 @@ export const updatePartnerStatus = async (req, res) => {
     partner.suspendedBy = req.user._id;
     partner.suspendedReason = reason.trim();
     await partner.save();
+    notifyPartnerDecision(partner, 'suspend', partner.suspendedReason);
 
     return res.json({
       success: true,
@@ -563,7 +572,7 @@ export const markIncentivePaid = async (req, res) => {
  */
 export const exportIncentivesCsv = async (req, res) => {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename=Neevevera_Partner_Incentives_${new Date().toISOString().slice(0, 10)}.csv`);
+  res.setHeader('Content-Disposition', `attachment; filename=Neevevara_Partner_Incentives_${new Date().toISOString().slice(0, 10)}.csv`);
   res.setHeader('Cache-Control', 'no-store, private');
 
   const incentives = await PartnerIncentive.find({})

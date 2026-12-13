@@ -1,5 +1,6 @@
 import Career from '../models/Career.js';
 import { incrementMediaUsage } from '../utils/mediaHelper.js';
+import { notifyCareerApplication } from '../utils/emailNotifications.js';
 import { evaluateSkills, extractTextFromUrl } from '../utils/skillMatcher.js';
 
 // Admin: GET /api/careers/applications/count — aggregated counts across all jobs
@@ -40,6 +41,9 @@ export const applyToCareer = async (req, res) => {
   if (req.body.supportingDocUrl) {
     await incrementMediaUsage(req.body.supportingDocUrl);
   }
+
+  const savedApp = job.applications[job.applications.length - 1] || req.body;
+  notifyCareerApplication({ job, application: savedApp });
 
   res.status(201).json({ success: true, message: 'Application submitted successfully' });
 };

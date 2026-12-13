@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { FiMapPin, FiAlertCircle, FiSend, FiX } from 'react-icons/fi';
 import axios from 'axios';
 
-const API = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api');
 
 export default function PinCoverageChecker() {
   const { t } = useTranslation('common');
@@ -69,7 +69,7 @@ export default function PinCoverageChecker() {
       await axios.post(`${API}/enquiries`, {
         name: leadName.trim(),
         phone: leadPhone.trim(),
-        email: leadEmail.trim() || 'lead-capture@neevevera.com',
+        email: leadEmail.trim() || 'lead-capture@neevevara.com',
         pinCode: result?.pincode || pincode,
         type: 'coverage_request',
         projectScope: `Coverage request for PIN ${result?.pincode || pincode}. ${leadScope.trim() || ''}`,
@@ -102,8 +102,8 @@ export default function PinCoverageChecker() {
       </p>
 
       {/* ── Input Row ── */}
-      <div className="flex items-stretch gap-2">
-        <div className="relative flex-1 max-w-[200px]">
+      <div className="flex flex-wrap min-[360px]:flex-nowrap items-stretch gap-2">
+        <div className="relative flex-1 min-w-[140px] sm:max-w-[220px]">
           <FiMapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#9CA3AF]" />
           <input
             type="text"

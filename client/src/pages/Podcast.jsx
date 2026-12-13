@@ -3,7 +3,7 @@ import { FiPlay, FiPause, FiClock, FiCalendar, FiMic } from 'react-icons/fi'
 import { podcasts as mockPodcasts } from '../data/mockData'
 import axios from 'axios'
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+const API = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
 
 const Podcast = () => {
   const [playingId, setPlayingId] = useState(null)
@@ -48,11 +48,8 @@ const Podcast = () => {
       {/* ── Header ── */}
       <section className="border-b border-[#D8D8D2] pt-10 pb-12 bg-gradient-to-b from-[#F2EFE9]/70 to-[#FAF9F6]">
         <div className="max-w-7xl mx-auto px-6 lg:px-10">
-          <div className="text-[11px] font-medium tracking-widest uppercase text-[#07558F] font-bold mb-2">
-            16 // AUDIO DISPATCH
-          </div>
           <h1 className="font-display text-4xl sm:text-5xl font-extrabold text-[#111822] tracking-tight">
-            The Neevevera Engineering Podcast
+            The Neevevara Engineering Podcast
           </h1>
           <p className="text-sm sm:text-base text-[#444440] mt-3 max-w-2xl font-light">
             In-depth technical conversations with chartered structural engineers, forensic geotechnical analysts, and public infrastructure directors exploring real challenges in Indian construction.

@@ -1,5 +1,6 @@
 import NewsletterSubscriber from '../models/NewsletterSubscriber.js';
 import { paginate } from '../utils/paginate.js';
+import { notifyNewsletterSubscribed } from '../utils/emailNotifications.js';
 
 export const subscribe = async (req, res) => {
   const email = req.body.email?.toLowerCase()?.trim();
@@ -11,6 +12,7 @@ export const subscribe = async (req, res) => {
       existing.isActive = true;
       existing.unsubscribedAt = undefined;
       await existing.save();
+      notifyNewsletterSubscribed(email, existing.name);
       return res.json({ success: true, message: 'You have been re-subscribed. Welcome back!' });
     }
     return res.json({ success: true, message: 'You are already subscribed.' });
@@ -21,6 +23,7 @@ export const subscribe = async (req, res) => {
     name: req.body.name?.trim(),
     source: req.body.source || 'website-newsletter',
   });
+  notifyNewsletterSubscribed(email, req.body.name?.trim());
   res.status(201).json({ success: true, message: 'Subscribed successfully.' });
 };
 

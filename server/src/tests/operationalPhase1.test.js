@@ -35,7 +35,7 @@ beforeAll(async () => {
   });
   adminToken = jwt.sign(
     { id: adminUser._id, role: 'admin' },
-    process.env.JWT_SECRET || 'neevevera-test-secret-do-not-use-in-production',
+    process.env.JWT_SECRET || 'neevevara-test-secret-do-not-use-in-production',
     { expiresIn: '1h' }
   );
 
@@ -49,7 +49,7 @@ beforeAll(async () => {
   });
   fieldStaffToken = jwt.sign(
     { id: fieldStaffUser._id, role: 'field_staff' },
-    process.env.JWT_SECRET || 'neevevera-test-secret-do-not-use-in-production',
+    process.env.JWT_SECRET || 'neevevara-test-secret-do-not-use-in-production',
     { expiresIn: '1h' }
   );
 
@@ -63,7 +63,7 @@ beforeAll(async () => {
   });
   otherStaffToken = jwt.sign(
     { id: otherStaffUser._id, role: 'field_staff' },
-    process.env.JWT_SECRET || 'neevevera-test-secret-do-not-use-in-production',
+    process.env.JWT_SECRET || 'neevevara-test-secret-do-not-use-in-production',
     { expiresIn: '1h' }
   );
 

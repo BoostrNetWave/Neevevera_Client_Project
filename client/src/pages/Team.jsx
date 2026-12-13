@@ -4,7 +4,7 @@ import { FiArrowRight, FiAward, FiCheckCircle } from 'react-icons/fi'
 import { teamMembers as mockTeamMembers } from '../data/mockData'
 import axios from 'axios'
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+const API = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
 
 const Team = () => {
   const [liveMembers, setLiveMembers] = useState([])
@@ -40,12 +40,12 @@ const Team = () => {
   return (
     <div className="w-full bg-[#FAF9F6] text-[#171717]">
       {/* ── Header ── */}
-      <section className="border-b border-[#D8D8D2] pt-10 pb-12 bg-gradient-to-b from-[#F2EFE9]/70 to-[#FAF9F6]">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10">
+      <section className="border-b border-[#D8D8D2] pt-10 pb-10 sm:pb-12 bg-gradient-to-b from-[#F2EFE9]/70 to-[#FAF9F6]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
           <div className="text-[11px] font-medium tracking-widest uppercase text-[#07558F] font-bold mb-2">
             TECHNICAL GOVERNANCE
           </div>
-          <h1 className="font-display text-4xl sm:text-5xl font-extrabold text-[#111822] tracking-tight">
+          <h1 className="font-display text-3xl sm:text-5xl font-extrabold text-[#111822] tracking-tight">
             Leadership &amp; Engineering Directorate
           </h1>
           <p className="text-sm sm:text-base text-[#444440] mt-3 max-w-2xl font-light">
@@ -55,9 +55,9 @@ const Team = () => {
       </section>
 
       {/* ── Directors & Senior Roster ── */}
-      <section className="py-16">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+      <section className="py-12 sm:py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
             {allMembers.map((member) => (
               <div
                 key={member.id}
@@ -68,7 +68,7 @@ const Team = () => {
                     <img
                       src={member.image}
                       alt={member.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
                     />
                   </div>
 

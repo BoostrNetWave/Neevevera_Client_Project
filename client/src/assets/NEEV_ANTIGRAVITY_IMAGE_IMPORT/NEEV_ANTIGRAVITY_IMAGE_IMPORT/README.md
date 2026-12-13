@@ -1,4 +1,4 @@
-NEEVEVERA CLIENT PDF — WEBSITE IMAGE IMPORT PACK
+NEEVEVARA CLIENT PDF — WEBSITE IMAGE IMPORT PACK
 
 This pack contains selected web-ready WebP assets extracted from the client PDF pages specified by the project team:
 12-36, 41-47, 53-85, 112-122, 124-126, 129-132, 163-199, 238-239, 256-260, 264-268.

@@ -334,7 +334,7 @@ const AdminDsrRates = () => {
       const url = window.URL.createObjectURL(new Blob([res.data]));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `Neevevera_DSR_2023_Rates_${new Date().toISOString().slice(0, 10)}.csv`);
+      link.setAttribute('download', `Neevevara_DSR_2023_Rates_${new Date().toISOString().slice(0, 10)}.csv`);
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -362,7 +362,7 @@ const AdminDsrRates = () => {
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'text/csv' }));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', 'Neevevera_DSR_Import_Template.csv');
+      link.setAttribute('download', 'Neevevara_DSR_Import_Template.csv');
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -1545,7 +1545,7 @@ const AdminDsrRates = () => {
                                 Inspect mapped rates and action classification
                               </span>
                             </div>
-                            <div className="border border-border-neutral rounded overflow-hidden max-h-72 overflow-y-auto shadow-2xs">
+                            <div className="border border-border-neutral rounded overflow-x-auto max-h-72 overflow-y-auto shadow-2xs">
                               <table className="w-full text-left border-collapse text-[11px]">
                                 <thead className="bg-[#FAF9F6] sticky top-0 border-b border-border-neutral text-graphite font-display uppercase tracking-wider text-[10px] z-10">
                                   <tr>
@@ -1708,7 +1708,7 @@ const AdminDsrRates = () => {
                       No past import batches found.
                     </div>
                   ) : (
-                    <div className="border border-border-neutral rounded overflow-hidden max-h-96 overflow-y-auto shadow-2xs">
+                    <div className="border border-border-neutral rounded overflow-x-auto max-h-96 overflow-y-auto shadow-2xs">
                       <table className="w-full text-left border-collapse text-[11px]">
                         <thead className="bg-[#FAF9F6] sticky top-0 border-b border-border-neutral text-graphite font-display uppercase tracking-wider text-[10px] z-10">
                           <tr>

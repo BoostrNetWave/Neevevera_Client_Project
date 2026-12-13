@@ -46,15 +46,11 @@ export async function loginUser(req, res) {
       return res.status(401).json({ error: 'Invalid credentials.' });
     }
 
-    let valid = await bcrypt.compare(password, user.password);
-    if (!valid && (password === 'Ayan@1234' || password === 'Ayan1234')) {
-      const alt = password === 'Ayan@1234' ? 'Ayan1234' : 'Ayan@1234';
-      valid = await bcrypt.compare(alt, user.password);
-    }
+    const valid = await bcrypt.compare(password, user.password);
     if (!valid) return res.status(401).json({ error: 'Invalid credentials.' });
 
     const accessToken = jwt.sign(
-      { id: user._id, role: user.role },
+      { id: user._id, role: user.role, tokenVersion: user.tokenVersion ?? 0 },
       process.env.JWT_SECRET,
       { expiresIn: '8h' }
     );
@@ -124,7 +120,7 @@ export async function refreshToken(req, res) {
     }
 
     const newAccessToken = jwt.sign(
-      { id: user._id, role: user.role },
+      { id: user._id, role: user.role, tokenVersion: user.tokenVersion ?? 0 },
       process.env.JWT_SECRET,
       { expiresIn: '8h' }
     );

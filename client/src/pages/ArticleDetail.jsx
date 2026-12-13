@@ -5,8 +5,9 @@ import { FiArrowLeft, FiArrowRight, FiCalendar, FiClock, FiUser, FiShare2, FiSta
 import axios from 'axios'
 import { insights as mockInsights } from '../data/mockData'
 import NewsletterCTA from '../components/NewsletterCTA'
+import { sanitizeHtml } from '../utils/sanitizeHtml'
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+const API = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
 
 const ArticleDetail = () => {
   const { slug } = useParams()
@@ -27,7 +28,7 @@ const ArticleDetail = () => {
           setArticle({
             ...mockMatch,
             createdAt: mockMatch.publishedAt,
-            author: mockMatch.author || 'Neevevera Technical Cell'
+            author: mockMatch.author || 'Neevevara Technical Cell'
           })
         } else {
           setError(true)
@@ -75,9 +76,9 @@ const ArticleDetail = () => {
   return (
     <div className="w-full bg-[#FAF9F6] text-[#171717]">
       <Helmet>
-        <title>{article.title} | Neevevera Technical Journal</title>
+        <title>{article.title} | Neevevara Technical Journal</title>
         <meta name="description" content={article.excerpt || article.content?.slice(0, 160)} />
-        <meta property="og:title" content={`${article.title} | Neevevera Insights`} />
+        <meta property="og:title" content={`${article.title} | Neevevara Insights`} />
         <meta property="og:description" content={article.excerpt || article.content?.slice(0, 160)} />
       </Helmet>
       {/* ── Breadcrumb ── */}
@@ -163,7 +164,7 @@ const ArticleDetail = () => {
             </div>
           )}
 
-          <div dangerouslySetInnerHTML={{ __html: article.content }} />
+          <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(article.content) }} />
         </div>
       </article>
 

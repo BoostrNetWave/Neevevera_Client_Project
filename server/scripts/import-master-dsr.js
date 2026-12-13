@@ -74,7 +74,7 @@ function parseArgs() {
 }
 
 async function connectDb() {
-  const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/neevevera';
+  const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/neevevara';
   if (mongoose.connection.readyState === 0) {
     await mongoose.connect(mongoUri);
     console.log(`[DB] Connected to MongoDB: ${mongoose.connection.host}/${mongoose.connection.name}`);

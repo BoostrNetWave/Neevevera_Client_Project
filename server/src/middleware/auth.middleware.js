@@ -26,6 +26,9 @@ async function protect(req, res, next) {
     if (!user || !user.isActive) {
       return res.status(401).json({ error: 'Not authenticated' });
     }
+    if (decoded.tokenVersion !== undefined && decoded.tokenVersion !== (user.tokenVersion ?? 0)) {
+      return res.status(401).json({ error: 'Session invalidated. Please log in again.' });
+    }
     req.user = user;
     next();
   } catch (err) {

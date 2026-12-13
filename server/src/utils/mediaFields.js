@@ -16,6 +16,7 @@ export const MEDIA_FIELDS = {
   HomeContent: ['heroImage'],
   CompanyInfo: ['logoLight', 'logoDark', 'certifications[].imageUrl', 'awards[].imageUrl'],
   Career:      ['applications[].resumeUrl', 'applications[].supportingDocUrl'],
+  DynamicPage: ['sections[].imageUrl', 'sections[].images[].url', 'sections[].cards[].imageUrl'],
 };
 
 /**

@@ -41,7 +41,7 @@ export const services = [
     title: 'Construction',
     category: 'construction',
     shortDescription: 'Integrated residential, institutional, and commercial structural execution built to rigorous Indian and global engineering benchmarks.',
-    description: 'Neevevera provides integrated civil, structural, and infrastructure solutions compliant with National Building Code (NBC 2016) and relevant Indian Standards (IS Codes). We execute projects with full turnkey accountability from geotechnical surveys and deep piling to structural shell completion.',
+    description: 'Neevevara provides integrated civil, structural, and infrastructure solutions compliant with National Building Code (NBC 2016) and relevant Indian Standards (IS Codes). We execute projects with full turnkey accountability from geotechnical surveys and deep piling to structural shell completion.',
     image: IMG.hero,
     features: [
       'Deep bored cast-in-situ piling & raft foundations',
@@ -754,7 +754,7 @@ export const testimonials = [
     clientName: 'Rajesh Panda',                            // ⚠ [CLIENT CONTENT PENDING]
     clientDesignation: 'MD',                               // ⚠ [CLIENT CONTENT PENDING]
     clientOrganization: 'Commercial Asset Developer • Eastern Region', // ⚠ [CLIENT CONTENT PENDING]
-    review: 'Neevevera brought architectural discipline and uncompromising engineering precision to our commercial foundations. Their site supervision team caught critical deviations before pour, saving substantial project time and cost.',
+    review: 'Neevevara brought architectural discipline and uncompromising engineering precision to our commercial foundations. Their site supervision team caught critical deviations before pour, saving substantial project time and cost.',
     rating: 5,
     projectRef: 'Apex Horizon Commercial Tower',
     isApproved: true,
@@ -765,7 +765,7 @@ export const testimonials = [
     clientName: 'Suresh Kumar',                            // ⚠ [CLIENT CONTENT PENDING]
     clientDesignation: 'Chief Engineer',                   // ⚠ [CLIENT CONTENT PENDING]
     clientOrganization: 'State Highway Authority • Odisha', // ⚠ [CLIENT CONTENT PENDING]
-    review: 'The viaduct execution quality exceeded our expectations. Neevevera\'s team maintained IS 456 and IRC:112 compliance throughout, with zero NCRs during our statutory inspections.',
+    review: 'The viaduct execution quality exceeded our expectations. Neevevara\'s team maintained IS 456 and IRC:112 compliance throughout, with zero NCRs during our statutory inspections.',
     rating: 5,
     projectRef: 'Mahanadi River Viaduct',
     isApproved: true,
@@ -776,7 +776,7 @@ export const testimonials = [
     clientName: 'Anita Sharma',                            // ⚠ [CLIENT CONTENT PENDING]
     clientDesignation: 'Director',                         // ⚠ [CLIENT CONTENT PENDING]
     clientOrganization: 'Island Realty Consortium • Andaman', // ⚠ [CLIENT CONTENT PENDING]
-    review: 'Building in Zone V seismic conditions requires extraordinary expertise. Neevevera delivered our G+14 township on schedule with complete structural certification — a remarkable achievement in island conditions.',
+    review: 'Building in Zone V seismic conditions requires extraordinary expertise. Neevevara delivered our G+14 township on schedule with complete structural certification — a remarkable achievement in island conditions.',
     rating: 5,
     projectRef: 'Island Crest Premium Township',
     isApproved: true,
@@ -906,7 +906,7 @@ export const insights = [
     excerpt: 'Discussions with chartered engineers on regional logistics, subgrade soil behavior, and modern fast-track bridge building.',
     content: 'In our inaugural episode, we discuss the challenges of building critical infrastructure in Eastern India\'s diverse terrain...',
     coverImage: IMG.bridge,
-    author: 'Neevevera Editorial',
+    author: 'Neevevara Editorial',
     tags: ['Podcast', 'Infrastructure', 'Eastern India'],
     isPublished: true,
     publishedAt: '2025-06-10',
@@ -936,7 +936,7 @@ export const newsletters = [
   {
     id: 1,
     slug: 'field-notes-q3-2025',
-    title: 'Neevevera Field Notes — Q3 2025',
+    title: 'Neevevara Field Notes — Q3 2025',
     excerpt: 'Quarterly engineering bulletin covering active site progress across our Odisha, Andaman, and Kolkata operations.',
     coverImage: IMG.pmc,
     publishedAt: '2025-09-01',

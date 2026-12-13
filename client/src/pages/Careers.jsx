@@ -4,7 +4,7 @@ import { FiArrowRight, FiBriefcase, FiMapPin, FiClock, FiCheckCircle } from 'rea
 import { careers as mockCareers } from '../data/mockData'
 import axios from 'axios'
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+const API = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
 
 const Careers = () => {
   const [filterDept, setFilterDept] = useState('ALL')
@@ -27,6 +27,8 @@ const Careers = () => {
             excerpt: c.description?.substring(0, 100) + '...',
             description: c.description,
             requirements: c.requirements || [],
+            requiredSkills: Array.isArray(c.requiredSkills) ? c.requiredSkills : [],
+            preferredSkills: Array.isArray(c.preferredSkills) ? c.preferredSkills : [],
             benefits: c.benefits || []
           }))
           setLiveCareers(formatted)
@@ -53,23 +55,20 @@ const Careers = () => {
   return (
     <div className="w-full bg-[#FAF9F6] text-[#171717]">
       {/* ── Header ── */}
-      <section className="border-b border-[#D8D8D2] pt-10 pb-12 bg-gradient-to-b from-[#F2EFE9]/70 to-[#FAF9F6]">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10">
-          <div className="text-[11px] font-medium tracking-widest uppercase text-[#07558F] font-bold mb-2">
-            10 // HUMAN CAPITAL
-          </div>
-          <h1 className="font-display text-4xl sm:text-5xl font-extrabold text-[#111822] tracking-tight">
+      <section className="border-b border-[#D8D8D2] pt-10 pb-10 sm:pb-12 bg-gradient-to-b from-[#F2EFE9]/70 to-[#FAF9F6]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
+          <h1 className="font-display text-3xl sm:text-5xl font-extrabold text-[#111822] tracking-tight">
             Careers &amp; Field Opportunities
           </h1>
           <p className="text-sm sm:text-base text-[#444440] mt-3 max-w-2xl font-light">
-            Build your civil engineering and construction career with Neevevera. We offer structured technical mentorship, competitive regional compensation, and direct site leadership experience.
+            Build your civil engineering and construction career with Neevevara. We offer structured technical mentorship, competitive regional compensation, and direct site leadership experience.
           </p>
         </div>
       </section>
 
       {/* ── Filter Bar ── */}
-      <section className="border-b border-[#D8D8D2] bg-white sticky top-20 z-30 shadow-2xs">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10 py-3 flex flex-wrap items-center justify-between gap-3">
+      <section className="border-b border-[#D8D8D2] bg-white sticky top-[76px] sm:top-[90px] z-30 shadow-2xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
             {departments.map((dept) => (
               <button
@@ -93,8 +92,8 @@ const Careers = () => {
       </section>
 
       {/* ── Job Listings ── */}
-      <section className="py-16">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10">
+      <section className="py-12 sm:py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
           <div className="space-y-6">
             {filteredCareers.map((job) => (
               <div
@@ -124,6 +123,23 @@ const Careers = () => {
                   <p className="text-xs sm:text-sm text-[#444440] leading-relaxed">
                     {job.description}
                   </p>
+
+                  {((job.requiredSkills && job.requiredSkills.length > 0) || (job.requirements && job.requirements.length > 0)) && (
+                    <div className="pt-2">
+                      <div className="text-xs font-bold text-[#111822] mb-1.5">Required Skills:</div>
+                      <ul className="list-disc pl-5 space-y-1 text-xs text-[#444440]">
+                        {(job.requiredSkills && job.requiredSkills.length > 0
+                          ? job.requiredSkills
+                          : job.requirements
+                        )
+                          .flatMap((entry) => String(entry || '').split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean))
+                          .slice(0, 5)
+                          .map((skill, idx) => (
+                            <li key={idx}>{skill}</li>
+                          ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 shrink-0">

@@ -17,7 +17,7 @@ const companyInfoSchema = new mongoose.Schema(
     _singleton: { type: String, default: 'company', unique: true, immutable: true },
 
     // Core identity
-    name:             { type: String, default: 'Neevevera Pvt. Ltd.' },
+    name:             { type: String, default: 'Neevevara Pvt. Ltd.' },
     tagline:          String,
     overview:         String,   // Company Overview
     mission:          String,   // Mission

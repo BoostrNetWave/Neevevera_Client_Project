@@ -1,6 +1,7 @@
 import Researcher from '../models/Researcher.js';
 import { paginate } from '../utils/paginate.js';
 import { maskPhone, maskEmail } from '../utils/masking.js';
+import { notifyResearcherRegistered, notifyResearcherStatusChanged } from '../utils/emailNotifications.js';
 
 /**
  * Public serializer for approved researchers with public listing consent.
@@ -134,6 +135,8 @@ export const registerResearcher = async (req, res) => {
     status: 'pending',
   });
 
+  notifyResearcherRegistered(researcher);
+
   res.status(201).json({
     success: true,
     message: 'Researcher registration submitted successfully. Our R&D technical committee will review your profile within 3 business days.',
@@ -238,6 +241,8 @@ export const updateResearcherStatus = async (req, res) => {
   if (!researcher) {
     return res.status(404).json({ success: false, error: 'Researcher application not found.' });
   }
+
+  notifyResearcherStatusChanged(researcher);
 
   res.json({
     success: true,

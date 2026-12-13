@@ -1,4 +1,4 @@
-# Tech Debt Register — Neevevera Pvt. Ltd.
+# Tech Debt Register — Neevevara Pvt. Ltd.
 
 Tracked architectural decisions deferred in favour of a faster working implementation.
 Each entry records: what was decided, why it was deferred, and what "done" looks like.

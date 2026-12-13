@@ -1,38 +1,60 @@
-import { asyncHandler } from "../utils/asyncHandler.js";
-/**
- * vendor.routes.js
- *
- * Public write  (§4.2 — unauthenticated, allowlisted):
- *   POST /api/vendors
- *
- * Admin-only reads (§4.3):
- *   GET  /api/vendors
- *   GET  /api/vendors/:id
- *   PATCH /api/vendors/:id/status
- */
-import express from 'express';
+import { Router } from 'express';
+import {
+  getPublicDisciplines,
+  registerVendor,
+  loginVendor,
+  logoutVendor,
+  getVendorMe,
+  updateVendorProfile,
+  addVendorDisciplines,
+  getVendors,
+  getVendor,
+  getVendorIdentity,
+  updateVendorStatus,
+  reviewVendorPendingChanges,
+  updateVendorDisciplineStatus,
+  adminListDisciplines,
+  adminCreateDiscipline,
+  adminUpdateDiscipline,
+  adminToggleDiscipline,
+  adminSeedDefaultDisciplines,
+  adminGetVendorSettings,
+  adminUpdateVendorSettings,
+} from '../controllers/vendor.controller.js';
 import { protect, requireRole } from '../middleware/auth.middleware.js';
-import * as vendorController from '../controllers/vendor.controller.js';
+import { protectVendor } from '../middleware/vendorAuth.middleware.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
 
-const router = express.Router();
+const router = Router();
 
-import rateLimit from 'express-rate-limit';
+// ── Public Vendor Portal Routes ──────────────────────────────────────────────
+router.get('/disciplines', asyncHandler(getPublicDisciplines));
+router.post('/', asyncHandler(registerVendor));
+router.post('/register', asyncHandler(registerVendor));
+router.post('/login', asyncHandler(loginVendor));
+router.post('/logout', logoutVendor);
 
-const vendorRegisterLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 10,
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: () => process.env.NODE_ENV === 'test',
-  message: { success: false, message: 'Too many submissions from your IP. Please wait a few minutes.' },
-});
+// ── Authenticated Vendor Portal Routes ───────────────────────────────────────
+router.get('/me', protectVendor, asyncHandler(getVendorMe));
+router.put('/me/profile', protectVendor, asyncHandler(updateVendorProfile));
+router.post('/me/disciplines', protectVendor, asyncHandler(addVendorDisciplines));
 
-// Public: unauthenticated vendor enrolment
-router.post('/', vendorRegisterLimiter, asyncHandler(vendorController.registerVendor));
+// ── Admin: Discipline & Settings Management (before /:id routes!) ────────────
+router.get('/admin/disciplines', protect, requireRole('admin', 'superadmin'), asyncHandler(adminListDisciplines));
+router.post('/admin/disciplines', protect, requireRole('admin', 'superadmin'), asyncHandler(adminCreateDiscipline));
+router.post('/admin/disciplines/seed-defaults', protect, requireRole('admin', 'superadmin'), asyncHandler(adminSeedDefaultDisciplines));
+router.put('/admin/disciplines/:id', protect, requireRole('admin', 'superadmin'), asyncHandler(adminUpdateDiscipline));
+router.patch('/admin/disciplines/:id/toggle', protect, requireRole('admin', 'superadmin'), asyncHandler(adminToggleDiscipline));
 
-// Admin-only
-router.get('/',    protect, requireRole('admin', 'superadmin'), asyncHandler(vendorController.getVendors));
-router.get('/:id', protect, requireRole('admin', 'superadmin'), asyncHandler(vendorController.getVendor));
-router.patch('/:id/status', protect, requireRole('admin', 'superadmin'), asyncHandler(vendorController.updateVendorStatus));
+router.get('/admin/settings', protect, requireRole('admin', 'superadmin'), asyncHandler(adminGetVendorSettings));
+router.put('/admin/settings', protect, requireRole('admin', 'superadmin'), asyncHandler(adminUpdateVendorSettings));
+
+// ── Admin: Vendor Management Routes ──────────────────────────────────────────
+router.get('/', protect, requireRole('admin', 'superadmin'), asyncHandler(getVendors));
+router.get('/:id', protect, requireRole('admin', 'superadmin'), asyncHandler(getVendor));
+router.get('/:id/identity', protect, requireRole('admin', 'superadmin'), asyncHandler(getVendorIdentity));
+router.patch('/:id/status', protect, requireRole('admin', 'superadmin'), asyncHandler(updateVendorStatus));
+router.patch('/:id/changes', protect, requireRole('admin', 'superadmin'), asyncHandler(reviewVendorPendingChanges));
+router.patch('/:id/disciplines/:disciplineId', protect, requireRole('admin', 'superadmin'), asyncHandler(updateVendorDisciplineStatus));
 
 export default router;

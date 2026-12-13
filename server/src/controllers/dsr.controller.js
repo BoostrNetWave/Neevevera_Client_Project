@@ -6,6 +6,8 @@ import DsrImportBatch from '../models/DsrImportBatch.js';
 import DsrStagedItem from '../models/DsrStagedItem.js';
 import { parseCsv, normalizeHeader } from '../utils/csvParser.js';
 import { resolveReferralAttribution } from '../utils/referralAttribution.js';
+import { notifyEnquirySubmitted } from '../utils/emailNotifications.js';
+import { escapeRegex } from '../utils/sanitize.js';
 
 export const DSR_CATEGORIES = [
   'Finishing & Painting',
@@ -397,6 +399,7 @@ export const submitQuotationEnquiry = async (req, res, next) => {
     });
 
     await enquiry.save();
+    notifyEnquirySubmitted(enquiry);
 
     // B4: Return strictly customer-safe allowlisted response (never leak pricingConfig or internal internals)
     res.status(201).json({
@@ -437,7 +440,7 @@ export const getAdminDsrItems = async (req, res, next) => {
     }
 
     if (search && search.trim()) {
-      const q = search.trim();
+      const q = escapeRegex(search);
       const regex = new RegExp(q, 'i');
       filter.$or = [{ itemNo: regex }, { title: regex }, { desc: regex }, { subhead: regex }];
     }
@@ -840,7 +843,7 @@ export const exportDsrCsv = async (req, res, next) => {
     res.setHeader('Cache-Control', 'no-store, private');  // M2: Prevent CDN/proxy caching of sensitive rate data
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="Neevevera_DSR_2023_Rates_${new Date().toISOString().slice(0, 10)}.csv"`
+      `attachment; filename="Neevevara_DSR_2023_Rates_${new Date().toISOString().slice(0, 10)}.csv"`
     );
     res.status(200).send(csvData);
   } catch (err) {
@@ -927,7 +930,7 @@ export const downloadImportTemplate = async (req, res, next) => {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store, private');
     res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Content-Disposition', 'attachment; filename="Neevevera_DSR_Import_Template.csv"');
+    res.setHeader('Content-Disposition', 'attachment; filename="Neevevara_DSR_Import_Template.csv"');
     res.status(200).send(csvContent);
   } catch (err) {
     next(err);

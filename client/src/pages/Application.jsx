@@ -7,7 +7,7 @@ import { useFormSubmit } from '../hooks/useFormSubmit'
 import { uploadResume, uploadSupportingDoc, submitApplication } from '../services/careers.api'
 import axios from 'axios'
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+const API = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
 
 const Application = () => {
   const { slug } = useParams()
@@ -113,8 +113,8 @@ const Application = () => {
   return (
     <div className="w-full bg-[#FAF9F6] text-[#171717] py-12">
       <Helmet>
-        <title>Apply — {job?.title || 'Careers'} | Neevevera</title>
-        <meta name="description" content={`Apply for ${job?.title || 'open positions'} at Neevevera Private Limited.`} />
+        <title>Apply — {job?.title || 'Careers'} | Neevevara</title>
+        <meta name="description" content={`Apply for ${job?.title || 'open positions'} at Neevevara Private Limited.`} />
       </Helmet>
       <div className="max-w-3xl mx-auto px-6">
         <Link
@@ -145,7 +145,7 @@ const Application = () => {
                 Application Submitted Successfully
               </h2>
               <p className="text-xs font-medium text-emerald-950 mt-2 max-w-md mx-auto">
-                Thank you for applying to Neevevera. Our HR &amp; Technical Evaluation Cell will review your credentials and contact shortlisted candidates.
+                Thank you for applying to Neevevara. Our HR &amp; Technical Evaluation Cell will review your credentials and contact shortlisted candidates.
               </p>
               <Link
                 to="/careers"

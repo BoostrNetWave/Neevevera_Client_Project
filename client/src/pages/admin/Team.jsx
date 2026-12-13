@@ -221,7 +221,7 @@ const TeamEditor = ({ memberId, onBack, onSaved }) => {
                   <label className="block text-xs font-bold uppercase tracking-wider text-graphite font-display">Email</label>
                   <input type="email" value={form.email} onChange={e => set('email', e.target.value)}
                     className="w-full px-3 py-2.5 text-sm bg-surface-white border border-border-neutral rounded-sm text-graphite outline-none focus:border-brand-blue transition-colors"
-                    placeholder="e.g. jane@neevevera.com" />
+                    placeholder="e.g. jane@neevevara.com" />
                 </div>
               </div>
 
@@ -410,7 +410,7 @@ const TeamList = ({ onCreate, onEdit }) => {
         </div>
       )}
 
-      <div className="bg-white border border-border-neutral rounded-sm overflow-hidden">
+      <div className="bg-white border border-border-neutral rounded-sm overflow-x-auto">
         {loading ? (
           <div className="flex items-center justify-center h-32 text-soft-grey gap-2 text-sm">
             <span className="material-symbols-outlined animate-spin text-[20px]">progress_activity</span>Loading...

@@ -49,8 +49,8 @@ const siteInspectionSettingsSchema = new mongoose.Schema(
     startHourIST: { type: Number, default: 9, min: 0, max: 23 },
     endHourIST:   { type: Number, default: 18, min: 1, max: 24 },
     visitDurationMinutes: { type: Number, default: 90, min: 30, max: 480 },
-    maxBookingsPerSlot: { type: Number, default: 2, min: 1, max: 20 },
-    bookingHorizonDays: { type: Number, default: 30, min: 1, max: 365 },
+    maxBookingsPerSlot: { type: Number, default: 3, min: 1, max: 20 },
+    bookingHorizonDays: { type: Number, default: 1485, min: 1, max: 3650 },
 
     // Policy
     policyVersion: { type: String, default: 'v1.0', trim: true },
@@ -59,7 +59,7 @@ const siteInspectionSettingsSchema = new mongoose.Schema(
     refundPolicy: {
       type: String,
       default:
-        'The booking token is non-refundable. It may be adjusted against confirmed construction or consultancy work at Neevevera\'s discretion.',
+        'The booking token is non-refundable. It may be adjusted against confirmed construction or consultancy work at Neevevara\'s discretion.',
     },
     disclaimerText: {
       type: String,

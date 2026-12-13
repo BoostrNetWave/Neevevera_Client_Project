@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import BrandLogo from '../../components/layout/BrandLogo';
 
 const API = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api');
 
@@ -25,8 +26,13 @@ const AdminLogin = () => {
       // Store a flag + user info locally for ProtectedRoute and UI display.
       const user = res.data.user;
       const accessToken = res.data.accessToken;
+      const useCookieOnly = import.meta.env.PROD && window.location.protocol === 'https:';
       localStorage.setItem('admin_authed', '1');
-      localStorage.setItem('admin_token', accessToken || '');
+      if (useCookieOnly) {
+        localStorage.removeItem('admin_token');
+      } else {
+        localStorage.setItem('admin_token', accessToken || '');
+      }
       localStorage.setItem('admin_user', JSON.stringify({
         name: user.name,
         email: user.email,
@@ -45,19 +51,14 @@ const AdminLogin = () => {
   };
 
   return (
-    <div className="min-h-screen bg-surface-warm flex items-center justify-center p-6 font-sans">
+    <div className="min-h-screen bg-surface-warm flex items-center justify-center p-4 sm:p-6 font-sans">
       <div className="w-full max-w-sm">
 
         {/* Logo */}
-        <div className="flex flex-col items-center mb-10">
-          <img
-            src="/neevevara-logo.png"
-            alt="Neevevera"
-            className="w-10 h-10 rounded-sm object-cover mb-4"
-            onError={e => { e.target.style.display = 'none'; }}
-          />
-          <h1 className="font-display text-xl font-bold text-graphite uppercase tracking-tight">
-            Neevevera CMS
+        <div className="flex flex-col items-center mb-8 text-center">
+          <BrandLogo variant="stacked" className="mb-3" />
+          <h1 className="font-display text-lg font-bold text-graphite uppercase tracking-tight">
+            Admin Portal
           </h1>
           <p className="text-sm text-soft-grey mt-1">Sign in to continue</p>
         </div>
@@ -65,7 +66,7 @@ const AdminLogin = () => {
         {/* Form */}
         <form
           onSubmit={handleSubmit}
-          className="bg-white border border-border-neutral rounded-sm p-8 space-y-5"
+          className="bg-white border border-border-neutral rounded-sm p-6 sm:p-8 space-y-5"
         >
           <div className="space-y-1.5">
             <label className="block text-xs font-bold uppercase tracking-wider text-graphite font-display">
@@ -77,7 +78,7 @@ const AdminLogin = () => {
               autoComplete="email"
               value={email}
               onChange={e => setEmail(e.target.value)}
-              placeholder="admin@neevevera.com"
+              placeholder="admin@neevevara.com"
               className="w-full px-3 py-2.5 text-sm bg-surface-warm border border-border-neutral rounded-sm text-graphite placeholder:text-soft-grey/60 outline-none focus:border-brand-blue focus:ring-1 focus:ring-brand-blue transition-colors"
             />
           </div>

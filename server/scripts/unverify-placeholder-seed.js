@@ -24,7 +24,7 @@ const SEED_ITEM_NOS = SEED_DSR_ITEMS.map((item) => item.itemNo);
 
 async function runUnverifyMigration() {
   const isDryRun = process.argv.includes('--dry-run') || !process.argv.includes('--apply');
-  const mongoUri = process.env.MONGO_URI || process.env.MONGODB_URI || 'mongodb://localhost:27017/neevevera';
+  const mongoUri = process.env.MONGO_URI || process.env.MONGODB_URI || 'mongodb://localhost:27017/neevevara';
 
   console.log('================================================================');
   console.log('H1 Remediation — Unverify Placeholder Seed Records');

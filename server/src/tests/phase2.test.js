@@ -1,5 +1,5 @@
 /**
- * phase2.test.js — Neevevera Phase 2 Backend Test Suite
+ * phase2.test.js — Neevevara Phase 2 Backend Test Suite
  *
  * Architecture note:
  *   - Global afterEach clears ALL collections between tests.
@@ -477,6 +477,54 @@ describe('Auth — /me and /refresh', () => {
     expect(res.status).toBe(200);
     expect(res.headers['set-cookie'].some(c => c.startsWith('accessToken='))).toBe(true);
   });
+
+  test('POST /api/auth/logout — invalidates previously issued accessToken immediately', async () => {
+    const email    = `logout-revoke-${Date.now()}@test.com`;
+    const password = 'pass1234';
+    await User.create({ name: 'Revoke User', email, password, role: 'admin' });
+
+    const loginRes = await request(app).post('/api/auth/login').send({ email, password });
+    expect(loginRes.status).toBe(200);
+    const accessCookie = loginRes.headers['set-cookie']
+      .find(c => c.startsWith('accessToken=')).split(';')[0];
+
+    const meBefore = await request(app).get('/api/auth/me').set('Cookie', [accessCookie]);
+    expect(meBefore.status).toBe(200);
+
+    const logoutRes = await request(app).post('/api/auth/logout').set('Cookie', [accessCookie]);
+    expect(logoutRes.status).toBe(200);
+
+    // Reusing the old accessToken cookie after logout must return 401
+    const meAfter = await request(app).get('/api/auth/me').set('Cookie', [accessCookie]);
+    expect(meAfter.status).toBe(401);
+  });
+
+  test('POST /api/enquiries — ignores privileged workflow fields sent in public body', async () => {
+    const { cookie } = await setup('admin');
+    const createRes = await request(app)
+      .post('/api/enquiries')
+      .send({
+        type: 'contact',
+        name: 'Public Caller',
+        email: 'caller@example.com',
+        phone: '9876543210',
+        projectScope: 'Building G+2 house',
+        status: 'won',
+        internalNote: 'spoofed',
+        conversionStatus: 'converted',
+        conversionValuePaise: 9999999,
+      });
+    expect(createRes.status).toBe(201);
+
+    const listRes = await request(app).get('/api/enquiries').set('Cookie', [cookie]);
+    expect(listRes.status).toBe(200);
+    const created = listRes.body.items.find(i => i._id === createRes.body.data.id);
+    expect(created).toBeDefined();
+    expect(created.status).toBe('new');
+    expect(created.internalNote).toBeUndefined();
+    expect(created.conversionStatus).toBe('none');
+    expect(created.conversionValuePaise).toBeUndefined();
+  });
 });
 
 // ── 10. MEDIA ASSET LISTING (/api/media) ──────────────────────
@@ -532,7 +580,7 @@ describe('Media asset listing (/api/media)', () => {
 // ── 11. COMPANY INFO (/api/company) ───────────────────────────
 describe('CompanyInfo — GET and PUT /api/company', () => {
   const companyPayload = (overrides = {}) => ({
-    name:      'Neevevera Pvt. Ltd.',
+    name:      'Neevevara Pvt. Ltd.',
     overview:  'A leading civil construction firm.',
     mission:   'Build for tomorrow.',
     vision:    'Sustainable infrastructure across India.',
@@ -550,7 +598,7 @@ describe('CompanyInfo — GET and PUT /api/company', () => {
     const res = await request(app).get('/api/company');
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
-    expect(res.body.data.name).toBe('Neevevera Pvt. Ltd.');
+    expect(res.body.data.name).toBe('Neevevara Pvt. Ltd.');
     expect(res.body.data.mission).toBeDefined();
     expect(res.body.data.vision).toBeDefined();
   });

@@ -5,6 +5,7 @@ import Career from '../models/Career.js';
 import Podcast from '../models/Podcast.js';
 import TeamMember from '../models/TeamMember.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { escapeRegex } from '../utils/sanitize.js';
 
 // ── Company Core Services Catalog (ensures full coverage regardless of DB seed state) ──
 const CATALOG_SERVICES = [
@@ -215,7 +216,8 @@ export const globalSearch = asyncHandler(async (req, res) => {
   const isGenericServicesQuery = /^(services?|our\s+services?|all\s+services?|service\s+list)$/i.test(rawQuery);
   const isGenericProjectsQuery = /^(projects?|our\s+projects?|all\s+projects?|portfolio)$/i.test(rawQuery);
 
-  const regex = { $regex: rawQuery, $options: 'i' };
+  const safePattern = escapeRegex(rawQuery);
+  const regex = { $regex: safePattern, $options: 'i' };
 
   // ── Parallel DB queries ────────────────────────────────────────────────────
   const [dbProjects, dbServices, blogs, careers, podcasts, team] = await Promise.all([
@@ -399,7 +401,7 @@ export const globalSearch = asyncHandler(async (req, res) => {
       image: b.coverImage || '',
       category: b.category || '',
       badge: b.category || '',
-      author: b.author || 'Neevevera Editorial',
+      author: b.author || 'Neevevara Editorial',
       date: b.publishedAt
         ? new Date(b.publishedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
         : '',

@@ -232,7 +232,7 @@ describe('Real Controller Invocation Tests — asserts on real MediaAsset rows',
 
     const req = {
       body: {
-        name: 'Neevevera Pvt. Ltd.',
+        name: 'Neevevara Pvt. Ltd.',
         logoLight: url,
       },
       user: testUser,

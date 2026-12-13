@@ -161,7 +161,7 @@ const mockProjects = [
 ];
 
 const mockTestimonials = [
-  { name: 'Rajesh Sharma', role: 'Project Director', company: 'State Infrastructure Dept.', content: 'Neevevera delivered our viaduct project on schedule with exceptional structural precision. Their chartered engineering oversight gave us complete confidence throughout execution.', image: '' },
+  { name: 'Rajesh Sharma', role: 'Project Director', company: 'State Infrastructure Dept.', content: 'Neevevara delivered our viaduct project on schedule with exceptional structural precision. Their chartered engineering oversight gave us complete confidence throughout execution.', image: '' },
   { name: 'Priya Mehta', role: 'Managing Director', company: 'Commercial Developers Ltd.', content: 'The team\'s attention to IS code compliance and quality control was outstanding. Every milestone was met and the finished structure exceeded our expectations.', image: '' },
   { name: 'Anil Kumar', role: 'Site Engineer', company: 'Industrial Corp', content: 'Professional team with deep technical expertise. Their foundation work for our manufacturing facility was flawless and delivered within the agreed timeline.', image: '' },
 ];

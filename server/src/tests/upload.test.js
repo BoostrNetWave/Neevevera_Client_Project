@@ -211,13 +211,13 @@ describe('Upload Pipeline Reliability', () => {
   });
 
   it('POST /api/upload/confirm-signed-upload — creates MediaAsset from direct upload', async () => {
-    // publicId MUST start with 'neevevera/<context>/' to pass the integrity check
+    // publicId MUST start with 'neevevara/<context>/' to pass the integrity check
     const res = await request(app)
       .post('/api/upload/confirm-signed-upload')
       .set('Cookie', [adminToken])
       .send({
-        url: 'https://cloudinary.com/neevevera/galleryMedia/direct123.mp4',
-        publicId: 'neevevera/galleryMedia/direct123',
+        url: 'https://cloudinary.com/neevevara/galleryMedia/direct123.mp4',
+        publicId: 'neevevara/galleryMedia/direct123',
         context: 'galleryMedia',
         sizeBytes: 4000,
       });
@@ -226,7 +226,7 @@ describe('Upload Pipeline Reliability', () => {
     expect(res.body.assetId).toBeDefined();
     
     const asset = await MediaAsset.findById(res.body.assetId);
-    expect(asset.url).toBe('https://cloudinary.com/neevevera/galleryMedia/direct123.mp4');
+    expect(asset.url).toBe('https://cloudinary.com/neevevara/galleryMedia/direct123.mp4');
     expect(asset.context).toBe('galleryMedia');
   });
 

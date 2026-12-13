@@ -3,7 +3,7 @@ import { useSearchParams, Link, useNavigate } from 'react-router-dom'
 import { FiSearch, FiArrowRight, FiMic, FiUser, FiFolder, FiBriefcase, FiSettings, FiBookOpen, FiExternalLink, FiCheckCircle } from 'react-icons/fi'
 import axios from 'axios'
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+const API = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
 
 const EMPTY = { services: [], projects: [], careers: [], insights: [], podcasts: [], team: [] }
 
@@ -128,19 +128,19 @@ const Search = () => {
       {/* ── Top Header & Search Bar ── */}
       <div>
         <section className="border-b border-[#D8D8D2] pt-10 pb-12 bg-white">
-          <div className="max-w-4xl mx-auto px-6">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6">
             <div className="text-[11px] font-bold tracking-widest uppercase text-[#07558F] mb-2">
               Full-Site Directory Search
             </div>
-            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#111822] tracking-tight">
-              Search Neevevera
+            <h1 className="font-display text-2xl sm:text-4xl font-extrabold text-[#111822] tracking-tight">
+              Search Neevevara
             </h1>
             <p className="mt-2 text-sm text-[#6B6B67]">
               Instantly find civil engineering services, completed project dossiers, technical articles, and careers.
             </p>
 
-            <form onSubmit={handleSearch} className="mt-6 flex gap-2">
-              <div className="relative flex-1">
+            <form onSubmit={handleSearch} className="mt-6 flex flex-col sm:flex-row gap-2">
+              <div className="relative flex-1 min-w-0">
                 <input
                   id="global-search-input"
                   type="text"
@@ -206,7 +206,7 @@ const Search = () => {
             {loading ? (
               <div className="flex flex-col items-center py-20 gap-3 text-[#07558F]">
                 <div className="w-7 h-7 border-2 border-[#07558F] border-t-transparent rounded-full animate-spin" />
-                <span className="text-xs font-semibold uppercase tracking-wider animate-pulse">Searching across Neevevera...</span>
+                <span className="text-xs font-semibold uppercase tracking-wider animate-pulse">Searching across Neevevara...</span>
               </div>
 
             ) : !q ? (
@@ -240,8 +240,8 @@ const Search = () => {
                   >
                     Search "Civil" →
                   </button>
-                  <Link to="/contact" className="px-4 py-2 bg-[#F2EFE9] text-[#111822] text-xs font-bold uppercase tracking-wider hover:bg-[#E5E3DC]">
-                    Consult Engineering Desk
+                  <Link to="/enquiry" className="px-4 py-2 bg-[#F2EFE9] text-[#111822] text-xs font-bold uppercase tracking-wider hover:bg-[#E5E3DC]">
+                    Send Us an Enquiry
                   </Link>
                 </div>
               </div>
@@ -407,7 +407,7 @@ const Search = () => {
                   Explore More Sectors
                 </div>
                 <div className="font-display text-sm font-bold text-[#111822] uppercase">
-                  Neevevera Core Engineering Verticals
+                  Neevevara Core Engineering Verticals
                 </div>
                 <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <Link to="/services/building-civil-construction" className="p-3 bg-[#FAF9F6] border border-[#E5E3DC] hover:border-[#07558F] transition-colors font-semibold text-[#111822] block">
@@ -429,7 +429,7 @@ const Search = () => {
 
       {/* Subtle bottom spacing bar */}
       <div className="py-6 text-center text-[11px] text-[#888880] border-t border-[#E5E4DE] bg-white">
-        Neevevera Private Limited // Engineering &amp; Construction Directory
+        Neevevara Private Limited // Engineering &amp; Construction Directory
       </div>
     </div>
   )

@@ -272,9 +272,12 @@ const TestimonialEditor = ({ testimonialId, onBack, onSaved }) => {
               </div>
 
               <div className="flex items-center justify-between py-2 border-t border-border-neutral mt-2 pt-4">
-                <label className="text-xs font-bold uppercase tracking-wider text-graphite font-display">Approved</label>
+                <div>
+                  <label className="text-xs font-bold uppercase tracking-wider text-graphite font-display block">Published on Home &amp; Website</label>
+                  <span className="text-[11px] text-soft-grey">Show this review directly on the Home page</span>
+                </div>
                 <button type="button" onClick={() => set('isApproved', !form.isApproved)}
-                  className={`relative w-10 h-5 rounded-full transition-colors ${form.isApproved ? 'bg-brand-green' : 'bg-border-neutral'}`}>
+                  className={`relative w-10 h-5 rounded-full transition-colors shrink-0 ${form.isApproved ? 'bg-brand-green' : 'bg-border-neutral'}`}>
                   <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${form.isApproved ? 'translate-x-5' : 'translate-x-0'}`} />
                 </button>
               </div>
@@ -388,7 +391,7 @@ const TestimonialsList = ({ onCreate, onEdit }) => {
         </div>
       )}
 
-      <div className="bg-white border border-border-neutral rounded-sm overflow-hidden">
+      <div className="bg-white border border-border-neutral rounded-sm overflow-x-auto">
         {loading ? (
           <div className="flex items-center justify-center h-32 text-soft-grey gap-2 text-sm">
             <span className="material-symbols-outlined animate-spin text-[20px]">progress_activity</span>Loading...
@@ -433,7 +436,7 @@ const TestimonialsList = ({ onCreate, onEdit }) => {
                   </td>
                   <td className="py-3.5 px-5">
                     <span className={`px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-wide border ${t.isApproved ? 'bg-brand-green/10 text-brand-green border-brand-green/20' : 'bg-amber-50 text-amber-600 border-amber-200'}`}>
-                      {t.isApproved ? 'Approved' : 'Pending'}
+                      {t.isApproved ? 'Published' : 'Draft'}
                     </span>
                   </td>
                   <td className="py-3.5 px-5 text-right">
@@ -442,7 +445,7 @@ const TestimonialsList = ({ onCreate, onEdit }) => {
                         className="text-brand-blue hover:text-brand-blue-hover font-display text-xs font-bold uppercase tracking-wider">Edit</button>
                       <button onClick={() => handleToggleApprove(t)}
                         className="text-soft-grey hover:text-graphite font-display text-xs font-bold uppercase tracking-wider">
-                        {t.isApproved ? 'Unapprove' : 'Approve'}
+                        {t.isApproved ? 'Unpublish' : 'Publish'}
                       </button>
                       <button onClick={() => handleDelete(t)}
                         className="text-red-500 hover:text-red-600 font-display text-xs font-bold uppercase tracking-wider flex items-center gap-1">

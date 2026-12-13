@@ -4,8 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { FiCheckCircle, FiShield, FiAward, FiArrowRight, FiUsers, FiMapPin, FiCompass } from 'react-icons/fi'
 import { metrics, teamMembers as mockTeamMembers } from '../data/mockData'
 import axios from 'axios'
+import { COMPANY_INFO } from '../utils/companyInfo'
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+const API = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
 
 const About = () => {
   const { t } = useTranslation('common')
@@ -63,17 +64,17 @@ const About = () => {
   return (
     <div className="w-full bg-[#FAF9F6] text-[#171717]">
       {/* ── Page Header ── */}
-      <section className="border-b border-[#D8D8D2] pt-10 pb-14 bg-gradient-to-b from-[#F2EFE9]/70 to-[#FAF9F6]">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10">
+      <section className="border-b border-[#D8D8D2] pt-10 pb-12 sm:pb-14 bg-gradient-to-b from-[#F2EFE9]/70 to-[#FAF9F6]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
           <div className="text-[11px] font-medium tracking-widest uppercase text-[#07558F] font-bold mb-2">
             INSTITUTIONAL PROFILE
           </div>
-          <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold text-[#111822] tracking-tight">
+          <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl font-extrabold text-[#111822] tracking-tight">
             Engineering Legacy. <br />
             Constructing Future.
           </h1>
           <p className="text-base sm:text-lg text-[#444440] mt-4 max-w-3xl leading-relaxed font-light">
-            Neevevera Private Limited is an integrated civil engineering and EPC contracting organization operating across Eastern India and the Bay of Bengal corridor.
+            Neevevara Private Limited is an integrated civil engineering and EPC contracting organization operating across Eastern India and the Bay of Bengal corridor.
           </p>
         </div>
       </section>
@@ -90,7 +91,7 @@ const About = () => {
                 Built on Material Rigor, Geotechnical Discipline &amp; Unyielding Ethics
               </h2>
               <p className="text-sm sm:text-base text-[#444440] leading-relaxed">
-                Founded with a mission to deliver permanent, structurally resilient civil infrastructure, Neevevera Private Limited has expanded from specialized regional foundation engineering to full-scope general civil contracting, PEB industrial hubs, commercial complexes, and coastal defense works.
+                Founded with a mission to deliver permanent, structurally resilient civil infrastructure, Neevevara Private Limited has expanded from specialized regional foundation engineering to full-scope general civil contracting, PEB industrial hubs, commercial complexes, and coastal defense works.
               </p>
               <p className="text-sm sm:text-base text-[#444440] leading-relaxed">
                 Our operations span across the mineral-rich industrial corridors of Odisha, high-seismic marine environments of the Andaman &amp; Nicobar archipelago, and urban commercial epicenters in Kolkata.
@@ -125,7 +126,7 @@ const About = () => {
                 <div className="space-y-3 font-medium text-xs">
                   <div className="flex justify-between py-1.5 border-b border-[#E5E3DC]">
                     <span className="text-[#6B6B67]">Company Name</span>
-                    <span className="font-bold text-[#111822]">{companyInfo?.name || 'Neevevera Private Limited'}</span>
+                    <span className="font-bold text-[#111822]">{companyInfo?.name || 'Neevevara Private Limited'}</span>
                   </div>
                   <div className="flex justify-between py-1.5 border-b border-[#E5E3DC]">
                     <span className="text-[#6B6B67]">CIN</span>
@@ -155,10 +156,10 @@ const About = () => {
 
                 <div className="pt-2">
                   <Link
-                    to="/contact"
+                    to="/enquiry"
                     className="w-full inline-flex items-center justify-center gap-2 py-3 bg-[#07558F] text-white text-xs font-medium font-bold uppercase tracking-wider"
                   >
-                    <span>Request Corporate Capability Deck</span>
+                    <span>Send Us an Enquiry</span>
                     <FiArrowRight size={13} />
                   </Link>
                 </div>
@@ -239,60 +240,65 @@ const About = () => {
       </section>
 
       {/* ── Regional Command Hubs ── */}
-      <section className="py-20 bg-[#FAF9F6]">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10">
+      <section className="py-14 sm:py-20 bg-[#FAF9F6]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
           <div className="text-xs font-medium font-bold tracking-widest uppercase text-[#07558F] mb-1">
             TERRITORIAL DEPLOYMENT
           </div>
-          <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#111822] tracking-tight mb-10">
+          <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[#111822] tracking-tight mb-8 sm:mb-10">
             Regional Directorate Network
           </h2>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="border border-[#D8D8D2] bg-white p-6 space-y-3">
-              <div className="font-medium text-xs font-bold uppercase text-[#07558F]">
-                ODISHA HEADQUARTERS
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="border border-[#D8D8D2] bg-white p-6 space-y-3 flex flex-col justify-between">
+              <div className="space-y-3">
+                <div className="font-medium text-xs font-bold uppercase text-[#07558F]">
+                  {COMPANY_INFO.hq.label}
+                </div>
+                <h3 className="font-display text-lg font-bold text-[#111822]">
+                  {COMPANY_INFO.hq.title}
+                </h3>
+                <p className="text-xs text-[#444440] leading-relaxed">
+                  {COMPANY_INFO.hq.fullAddress}. Central corporate administration, client advisory, and project coordination.
+                </p>
               </div>
-              <h3 className="font-display text-lg font-bold text-[#111822]">
-                Civil Engineering Directorate
-              </h3>
-              <p className="text-xs text-[#444440] leading-relaxed">
-                Sector 9, CDA Industrial Estate, Cuttack, Odisha - 753014. Oversees central engineering design, heavy machinery fleet, concrete quality laboratory, and state-wide PWD infrastructure works.
-              </p>
-              <div className="font-medium text-xs text-[#6B6B67] pt-2 border-t border-[#F0EFEA]">
-                Direct: +91 8596911655
-              </div>
-            </div>
-
-            <div className="border border-[#D8D8D2] bg-white p-6 space-y-3">
-              <div className="font-medium text-xs font-bold uppercase text-[#075638]">
-                ANDAMAN DIRECTORATE
-              </div>
-              <h3 className="font-display text-lg font-bold text-[#111822]">
-                Marine &amp; Coastal Execution Cell
-              </h3>
-              <p className="text-xs text-[#444440] leading-relaxed">
-                Haddo Maritime Corridor, Port Blair, Andaman &amp; Nicobar Islands - 744102. Manages coastal defense seawalls, deep piling in marine subgrades, and seismic Zone-V ductile residential undertakings.
-              </p>
-              <div className="font-medium text-xs text-[#6B6B67] pt-2 border-t border-[#F0EFEA]">
-                Direct: +91 8596911656
+              <div className="font-medium text-xs text-[#6B6B67] pt-2 border-t border-[#F0EFEA] space-y-1">
+                <div>Direct: {COMPANY_INFO.hq.phones.join(', ')}</div>
+                <a href={COMPANY_INFO.hq.directionsUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-[#07558F] font-bold hover:underline">
+                  Get Directions →
+                </a>
               </div>
             </div>
 
-            <div className="border border-[#D8D8D2] bg-white p-6 space-y-3">
-              <div className="font-medium text-xs font-bold uppercase text-[#B9923B]">
-                KOLKATA REGIONAL OFFICE
+            {COMPANY_INFO.branches.map((branch) => (
+              <div key={branch.id} className="border border-[#D8D8D2] bg-white p-6 space-y-3 flex flex-col justify-between">
+                <div className="space-y-3">
+                  <div className={`font-medium text-xs font-bold uppercase ${branch.accentClass}`}>
+                    {branch.badge}
+                  </div>
+                  <h3 className="font-display text-lg font-bold text-[#111822]">
+                    {branch.title}
+                  </h3>
+                  <p className="text-xs text-[#444440] leading-relaxed">
+                    {branch.fullAddress}. {branch.description}
+                  </p>
+                </div>
+                <div className="font-medium text-xs text-[#6B6B67] pt-2 border-t border-[#F0EFEA] space-y-1">
+                  <div>
+                    {branch.phones.map((p, idx) => (
+                      <span key={p.value}>
+                        {idx > 0 ? ' | ' : ''}
+                        {p.label === 'Mobile' ? 'Mob: ' : 'Ph: '}
+                        {p.value}
+                      </span>
+                    ))}
+                  </div>
+                  <a href={branch.directionsUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-[#07558F] font-bold hover:underline">
+                    Get Directions →
+                  </a>
+                </div>
               </div>
-              <h3 className="font-display text-lg font-bold text-[#111822]">
-                Regional Project Procurement
-              </h3>
-              <p className="text-xs text-[#444440] leading-relaxed">
-                Sector V, Salt Lake City, Kolkata, West Bengal - 700091. Manages commercial tower contracting, institutional developer coordination, and supply-chain logistics for heavy construction materials.
-              </p>
-              <div className="font-medium text-xs text-[#6B6B67] pt-2 border-t border-[#F0EFEA]">
-                Direct: +91 33 2955 1040
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </section>

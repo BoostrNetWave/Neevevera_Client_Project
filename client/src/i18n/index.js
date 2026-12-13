@@ -26,7 +26,7 @@ export const SUPPORTED_LANGUAGES = enableUnreviewed
   ? ALL_LANGUAGES
   : ALL_LANGUAGES.filter(l => l.reviewed);
 
-const savedLang = typeof window !== 'undefined' ? localStorage.getItem('neevevera-language') : null;
+const savedLang = typeof window !== 'undefined' ? localStorage.getItem('neevevara-language') : null;
 const initialLang = SUPPORTED_LANGUAGES.some(l => l.code === savedLang) ? savedLang : 'en';
 
 if (typeof document !== 'undefined') {
@@ -54,7 +54,7 @@ export const selectLanguage = async (code) => {
   if (!SUPPORTED_LANGUAGES.some(l => l.code === code)) return;
   await i18n.changeLanguage(code);
   if (typeof window !== 'undefined') {
-    localStorage.setItem('neevevera-language', code);
+    localStorage.setItem('neevevara-language', code);
     document.documentElement.lang = code;
   }
 };

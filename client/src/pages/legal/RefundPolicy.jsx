@@ -6,10 +6,10 @@ export default function RefundPolicy() {
   return (
     <>
       <Helmet>
-        <title>Booking &amp; Refund Policy | Neevevera Private Limited</title>
+        <title>Booking &amp; Refund Policy | Neevevara Private Limited</title>
         <meta
           name="description"
-          content="Review Neevevera's official site inspection token policy, rescheduling terms, contract credit, and cancellation guidelines."
+          content="Review Neevevara's official site inspection token policy, rescheduling terms, contract credit, and cancellation guidelines."
         />
       </Helmet>
 
@@ -53,7 +53,7 @@ export default function RefundPolicy() {
                 Purpose of the Inspection Token
               </h2>
               <p>
-                To provide rigorous, high-quality civil engineering and architectural advice, <strong>Neevevera Private Limited</strong> dispatches certified structural engineers and site supervisors to client plots.
+                To provide rigorous, high-quality civil engineering and architectural advice, <strong>Neevevara Private Limited</strong> dispatches certified structural engineers and site supervisors to client plots.
               </p>
               <p>
                 The <strong>₹1,000 booking token</strong> (or prevailing approved setting amount) serves to reserve dedicated engineering time, plan route logistics, and ensure genuine appointment requests. The token amount is all-inclusive of applicable GST.
@@ -72,7 +72,7 @@ export default function RefundPolicy() {
                   Full Deduction Guarantee
                 </h3>
                 <p className="text-xs sm:text-sm leading-relaxed">
-                  The entire booking token amount paid is <strong>100% deductible</strong> from your first milestone invoice when you enter into a construction execution, architectural planning, or structural consultancy contract with Neevevera Private Limited.
+                  The entire booking token amount paid is <strong>100% deductible</strong> from your first milestone invoice when you enter into a construction execution, architectural planning, or structural consultancy contract with Neevevara Private Limited.
                 </p>
               </div>
             </section>
@@ -87,17 +87,17 @@ export default function RefundPolicy() {
                 As codified in our official system policy snapshot:
               </p>
               <blockquote className="p-4 rounded-xl bg-surface-warm border-l-4 border-brand-blue text-graphite italic text-sm">
-                &ldquo;The booking token is non-refundable. It may be adjusted against confirmed construction or consultancy work at Neevevera&rsquo;s discretion.&rdquo;
+                &ldquo;The booking token is non-refundable. It may be adjusted against confirmed construction or consultancy work at Neevevara&rsquo;s discretion.&rdquo;
               </blockquote>
               <div className="p-4 rounded-xl bg-surface-warm border border-border-neutral space-y-2 text-xs text-soft-grey leading-relaxed">
                 <strong className="text-graphite font-semibold block uppercase tracking-wider text-[11px]">
                   Important Legal Distinction: Contract Credit vs. Cash Refund
                 </strong>
                 <p>
-                  A <strong>contract credit</strong> is not a liquid cash refund. The token represents an advance fee that compensates Neevevera for certified engineer site mobilization, fuel, route reservation, and on-site technical diagnostic time.
+                  A <strong>contract credit</strong> is not a liquid cash refund. The token represents an advance fee that compensates Neevevara for certified engineer site mobilization, fuel, route reservation, and on-site technical diagnostic time.
                 </p>
                 <p>
-                  <strong>Customer Decision Not to Proceed:</strong> If, following the completion of the preliminary site visit and delivery of our observations, you decide not to enter into a subsequent construction, architectural, or consultancy contract with Neevevera, the booking token is considered fully earned and consumed by the completed field assessment. It is <em>not refundable in cash, UPI transfer, or bank credit</em>.
+                  <strong>Customer Decision Not to Proceed:</strong> If, following the completion of the preliminary site visit and delivery of our observations, you decide not to enter into a subsequent construction, architectural, or consultancy contract with Neevevara, the booking token is considered fully earned and consumed by the completed field assessment. It is <em>not refundable in cash, UPI transfer, or bank credit</em>.
                 </p>
               </div>
             </section>
@@ -146,7 +146,7 @@ export default function RefundPolicy() {
                 Service Area Coverage Exceptions
               </h2>
               <p>
-                Our booking engine validates customer PIN codes before reserving appointments. In the exceptional event that an appointment is confirmed for an unserviceable remote location due to a data or geocoding discrepancy, Neevevera management will contact the customer to either:
+                Our booking engine validates customer PIN codes before reserving appointments. In the exceptional event that an appointment is confirmed for an unserviceable remote location due to a data or geocoding discrepancy, Neevevara management will contact the customer to either:
               </p>
               <ol className="list-decimal pl-5 space-y-1 text-soft-grey">
                 <li>Mutually schedule a customized remote feasibility consultation; or</li>

@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useNavigate } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
-import { FiArrowLeft, FiArrowRight, FiFileText } from 'react-icons/fi'
+import { FiArrowRight, FiFileText } from 'react-icons/fi'
 import axios from 'axios'
 import { services as mockServices } from '../data/mockData'
+import { DSR_ITEMS } from '../data/dsrRates'
+import { getDsrRatesForService, slugifySubService } from '../utils/serviceDsrRates'
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+const API = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
 
 const CATEGORY_LABELS = {
   'construction': 'Construction',
@@ -99,23 +101,39 @@ const DEFAULT_STAGES = [
 
 const ServiceDetail = () => {
   const { slug } = useParams()
+  const navigate = useNavigate()
   const [service, setService] = useState(null)
   const [otherServices, setOtherServices] = useState([])
+  const [liveDsrItems, setLiveDsrItems] = useState(DSR_ITEMS)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [resService, resAll] = await Promise.all([
+        const [resService, resAll, resDsr] = await Promise.all([
           axios.get(`${API}/services/${slug}`),
-          axios.get(`${API}/services?limit=10`)
+          axios.get(`${API}/services?limit=10`),
+          axios.get(`${API}/dsr/items?limit=100`).catch(() => null),
         ])
         if (resService.data.success && resService.data.data) {
           setService(resService.data.data)
         }
         if (resAll.data.success && resAll.data.items) {
           setOtherServices(resAll.data.items)
+        }
+        const dsrList = resDsr?.data?.data || resDsr?.data?.items
+        if (Array.isArray(dsrList) && dsrList.length > 0) {
+          setLiveDsrItems(
+            dsrList.map(d => ({
+              itemNo: d.itemNo,
+              category: d.category,
+              title: d.title,
+              unit: d.unit,
+              rate: d.clientRate ?? d.rate,
+              rateSqft: d.clientRateSqft ?? d.rateSqft,
+            }))
+          )
         }
       } catch (err) {
         const mockMatch = mockServices.find(s => s.slug === slug)
@@ -158,6 +176,10 @@ const ServiceDetail = () => {
   const metrics = CATEGORY_METRICS[service.category] || []
   const stages = EXECUTION_STAGES[service.category] || DEFAULT_STAGES
   const hasSections = service.sections && service.sections.length > 0
+  const serviceDsrInfo = getDsrRatesForService({
+    serviceCategory: service.category || service.slug,
+    items: liveDsrItems,
+  })
 
   // Count active sub-services
   const totalSubServices = hasSections
@@ -167,39 +189,26 @@ const ServiceDetail = () => {
   return (
     <div className="w-full bg-[#FAF9F6] text-[#171717]">
       <Helmet>
-        <title>{service.title} | Neevevera Engineering</title>
+        <title>{service.title} | Neevevara Engineering</title>
         <meta name="description" content={service.shortDescription || service.description?.slice(0, 160)} />
-        <meta property="og:title" content={`${service.title} | Neevevera Private Limited`} />
+        <meta property="og:title" content={`${service.title} | Neevevara Private Limited`} />
         <meta property="og:description" content={service.shortDescription || service.description?.slice(0, 160)} />
       </Helmet>
 
-      {/* ── Breadcrumb ── */}
-      <div className="border-b border-[#D8D8D2] bg-[#F2EFE9] py-3">
-        <div className="max-w-7xl mx-auto px-6 lg:px-12 flex items-center justify-between text-xs">
-          <Link to="/services" className="inline-flex items-center gap-2 text-[#07558F] hover:underline font-bold uppercase tracking-wider">
-            <FiArrowLeft size={13} />
-            Return to Services Directory
-          </Link>
-          <span className="text-[#6B6B67] font-mono text-[10px] uppercase tracking-wider hidden sm:block">
-            Service Vertical // {categoryLabel}
-          </span>
-        </div>
-      </div>
-
       {/* ── Hero Header Block ── */}
-      <section className="w-full max-w-7xl mx-auto px-6 lg:px-12 pt-8 pb-12">
+      <section className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 pt-8 pb-10 sm:pb-12">
 
-        {/* Category badge */}
-        <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#F2EFE9] border border-[#D8D8D2] mb-6">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-[#07558F]">
-            SERVICE VERTICAL // {categoryLabel.toUpperCase()}
+        {/* Clean Category Tag */}
+        <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#F2EFE9] border border-[#D8D8D2] rounded-sm mb-5">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-[#07558F]">
+            {categoryLabel}
           </span>
         </div>
 
         {/* Title + description with top-right Enquire CTA */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
           <div className="max-w-3xl">
-            <h1 className="font-display text-4xl sm:text-5xl font-extrabold text-[#111822] tracking-tight leading-tight">
+            <h1 className="font-display text-3xl sm:text-5xl font-extrabold text-[#111822] tracking-tight leading-tight">
               {service.title}
             </h1>
             <p className="text-base text-[#444440] mt-4 leading-relaxed max-w-2xl">
@@ -210,7 +219,7 @@ const ServiceDetail = () => {
           {/* Top-Right Enquire Action */}
           <div className="shrink-0 flex flex-col sm:flex-row md:flex-col items-start md:items-end gap-2">
             <Link
-              to={`/contact?service=${encodeURIComponent(service.slug)}`}
+              to={`/enquiry?topic=Service%20Enquiry&service=${encodeURIComponent(service.slug)}`}
               className="inline-flex items-center gap-2 px-6 py-3.5 bg-[#07558F] hover:bg-[#054373] text-white text-xs font-bold uppercase tracking-wider rounded-xs transition-colors shadow-2xs"
             >
               <span>Enquire This Service</span>
@@ -231,28 +240,28 @@ const ServiceDetail = () => {
 
         {/* Hero Image */}
         {service.image && (
-          <div className="relative w-full h-[340px] md:h-[440px] lg:h-[500px] overflow-hidden bg-neutral-900">
+          <div className="relative w-full h-[260px] sm:h-[360px] md:h-[440px] lg:h-[500px] overflow-hidden bg-neutral-900">
             <img
               src={service.image}
               alt={service.title}
               className="w-full h-full object-cover"
             />
             {/* Gradient overlay */}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#111822]/85 via-[#111822]/25 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#111822]/90 via-[#111822]/30 to-transparent" />
 
             {/* Bottom caption */}
-            <div className="absolute bottom-0 left-0 right-0 p-6 md:p-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-6 md:p-8 flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4">
               <div className="max-w-2xl">
-                <div className="flex items-center gap-2 mb-2">
+                <div className="flex items-center gap-2 mb-1.5 sm:mb-2">
                   <span className="text-[10px] font-bold uppercase tracking-widest text-[#C9A84C]">
                     ✓ Quality Assurance &amp; Execution Protocol
                   </span>
                 </div>
-                <p className="text-sm text-white font-medium leading-relaxed">
+                <p className="text-xs sm:text-sm text-white font-medium leading-relaxed line-clamp-3 sm:line-clamp-none">
                   {service.shortDescription || `${service.title} delivered under direct chartered engineer supervision across Odisha, Andaman, and Kolkata regions.`}
                 </p>
               </div>
-              <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm border border-white/20 px-4 py-2.5 self-start md:self-end shrink-0">
+              <div className="hidden sm:flex items-center gap-3 bg-white/10 backdrop-blur-sm border border-white/20 px-4 py-2.5 self-start md:self-end shrink-0">
                 <div className="flex flex-col">
                   <span className="text-[10px] uppercase tracking-wider text-white/60">Compliance</span>
                   <span className="text-xs font-bold text-white font-mono">IS 456 / IS 800 / NBC</span>
@@ -266,7 +275,7 @@ const ServiceDetail = () => {
       {/* ── Technical Metrics Strip ── */}
       {metrics.length > 0 && (
         <section className="w-full bg-[#F2EFE9] border-y border-[#D8D8D2] py-8 mb-14">
-          <div className="max-w-7xl mx-auto px-6 lg:px-12 grid grid-cols-2 md:grid-cols-4 gap-6">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 grid grid-cols-2 md:grid-cols-4 gap-6">
             {metrics.map((m, i) => (
               <div key={i} className="flex flex-col gap-1">
                 <span className="text-[10px] font-bold uppercase tracking-widest text-[#6B6B67]">{m.label}</span>
@@ -280,7 +289,7 @@ const ServiceDetail = () => {
 
       {/* ── Sub-Service Sections Grid ── */}
       {hasSections && (
-        <section className="w-full max-w-7xl mx-auto px-6 lg:px-12 pb-16">
+        <section className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 pb-16">
           {service.sections.map((section, sIdx) => {
             const activeSubServices = (section.services || []).filter(s => s.isActive !== false && s.title && s.title.trim())
             if (activeSubServices.length === 0) return null
@@ -303,11 +312,11 @@ const ServiceDetail = () => {
                     )}
                   </div>
                   <Link
-                    to={`/contact?service=${encodeURIComponent(service.slug)}&module=${encodeURIComponent(section.title)}`}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#07558F] text-[#07558F] hover:bg-[#07558F] hover:text-white text-xs font-bold uppercase tracking-wider transition-colors shrink-0 whitespace-nowrap self-start sm:self-auto rounded-xs"
+                    to={`/enquiry?topic=Service%20Enquiry&service=${encodeURIComponent(service.slug)}&module=${encodeURIComponent(section.title)}`}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#07558F] text-[#07558F] hover:bg-[#07558F] hover:text-white text-xs font-bold uppercase tracking-wider transition-colors shrink-0 self-start sm:self-auto rounded-xs max-w-full"
                   >
                     <span>Enquire {section.title}</span>
-                    <FiArrowRight size={12} />
+                    <FiArrowRight size={12} className="shrink-0" />
                   </Link>
                 </div>
 
@@ -315,10 +324,28 @@ const ServiceDetail = () => {
                 <div className={`grid grid-cols-1 sm:grid-cols-2 ${
                   activeSubServices.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
                 } gap-6`}>
-                  {activeSubServices.map((sub, subIdx) => (
+                  {activeSubServices.map((sub, subIdx) => {
+                    const subSlug = slugifySubService(sub.title)
+                    const subDetailUrl = `/services/${service.slug}/${subSlug}`
+                    const subDsr = getDsrRatesForService({
+                      serviceCategory: service.category || service.slug,
+                      subServiceTitle: sub.title,
+                      items: liveDsrItems,
+                    })
+
+                    return (
                     <div
                       key={subIdx}
-                      className="group flex flex-col bg-white border border-[#D8D8D2] hover:border-[#07558F] hover:shadow-md transition-all duration-200 overflow-hidden"
+                      role="link"
+                      tabIndex={0}
+                      onClick={() => navigate(subDetailUrl)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          navigate(subDetailUrl)
+                        }
+                      }}
+                      className="group flex flex-col bg-white border border-[#D8D8D2] hover:border-[#07558F] hover:shadow-md transition-all duration-200 overflow-hidden cursor-pointer"
                     >
                       {/* Card Image */}
                       {sub.image && (
@@ -330,7 +357,8 @@ const ServiceDetail = () => {
                           />
                           {/* Top-Right Enquire Button on Card Image */}
                           <Link
-                            to={`/contact?service=${encodeURIComponent(service.slug)}&module=${encodeURIComponent(sub.title)}`}
+                            to={`/enquiry?topic=Service%20Enquiry&service=${encodeURIComponent(service.slug)}&module=${encodeURIComponent(sub.title)}`}
+                            onClick={(e) => e.stopPropagation()}
                             className="absolute top-3 right-3 px-2.5 py-1 bg-white/95 hover:bg-white text-[#07558F] text-[10px] font-bold font-mono uppercase tracking-wider shadow-sm transition-all flex items-center gap-1 border border-[#D8D8D2] rounded-xs"
                           >
                             <span>Enquire</span>
@@ -346,20 +374,27 @@ const ServiceDetail = () => {
                           </h3>
                         </div>
                         {sub.description && (
-                          <p className="text-xs text-[#444440] leading-relaxed flex-1 mb-4">
+                          <p className="text-xs text-[#444440] leading-relaxed flex-1 mb-3">
                             {sub.description}
                           </p>
                         )}
+                        {subDsr.startingRateLabel && (
+                          <div className="mb-3 px-2.5 py-1.5 rounded-sm bg-[#FAF9F6] border border-[#E5E3DC] text-[11px] font-semibold text-[#07558F]">
+                            {subDsr.startingRateLabel}
+                          </div>
+                        )}
                         <Link
-                          to={`/contact?service=${encodeURIComponent(service.slug)}&module=${encodeURIComponent(sub.title)}`}
+                          to={subDetailUrl}
+                          onClick={(e) => e.stopPropagation()}
                           className="inline-flex items-center justify-between w-full pt-3 border-t border-[#EAE8E0] text-xs font-bold uppercase tracking-wider text-[#07558F] hover:text-[#054373] transition-colors mt-auto group/btn"
                         >
-                          <span>Enquire Sub-Service</span>
+                          <span>View Scope &amp; Rates</span>
                           <FiArrowRight size={12} className="group-hover/btn:translate-x-1 transition-transform" />
                         </Link>
                       </div>
                     </div>
-                  ))}
+                    )
+                  })}
                 </div>
               </div>
             )
@@ -430,7 +465,7 @@ const ServiceDetail = () => {
         <div className="max-w-7xl mx-auto px-6 lg:px-12">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-8">
             <div>
-              <span className="text-[11px] font-bold uppercase tracking-widest text-[#07558F]">Neevevera Standard Procedure</span>
+              <span className="text-[11px] font-bold uppercase tracking-widest text-[#07558F]">Neevevara Standard Procedure</span>
               <h3 className="font-display text-xl font-bold text-[#111822] mt-1">Four-Stage Execution Cycle</h3>
             </div>
             <div className="inline-flex items-center gap-2 px-3 py-1.5 border border-[#D8D8D2] bg-white text-xs font-bold text-[#444440]">
@@ -449,21 +484,69 @@ const ServiceDetail = () => {
         </div>
       </section>
 
+      {/* ── DSR Reference Rates & Pricing Basis ── */}
+      {serviceDsrInfo.matchedItems.length > 0 && (
+        <section className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 pb-12">
+          <div className="bg-white border border-[#D8D8D2] p-6 md:p-8 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="font-display text-lg font-bold text-[#111822]">
+                  DSR Reference Rates ({serviceDsrInfo.rateBasis})
+                </h3>
+                <p className="text-xs text-[#6B6B67] mt-0.5">
+                  Indicative service rates based on verified CPWD DSR 2023 schedules. Final estimates are shared after site inspection.
+                </p>
+              </div>
+              <Link
+                to="/estimate"
+                className="text-xs font-semibold text-[#07558F] hover:underline shrink-0"
+              >
+                Open Cost Calculator →
+              </Link>
+            </div>
+            <div className="overflow-x-auto border border-[#E5E3DC] rounded-xs">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#FAF9F6] border-b border-[#E5E3DC] text-[#6B6B67] uppercase">
+                  <tr>
+                    <th className="p-3">DSR Code</th>
+                    <th className="p-3">Work Item</th>
+                    <th className="p-3">Unit</th>
+                    <th className="p-3 text-right">Indicative Rate</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E5E3DC]">
+                  {serviceDsrInfo.matchedItems.map((item) => (
+                    <tr key={item.itemNo} className="hover:bg-[#FAF9F6]/60">
+                      <td className="p-3 font-mono text-[#07558F] font-semibold whitespace-nowrap">{item.itemNo}</td>
+                      <td className="p-3 font-medium text-[#111822]">{item.title}</td>
+                      <td className="p-3 text-[#6B6B67] whitespace-nowrap">{item.unit}</td>
+                      <td className="p-3 text-right font-mono font-bold text-[#111822] whitespace-nowrap">
+                        ₹{Number(item.rate).toLocaleString('en-IN')} / {item.unit}
+                        {item.rateSqft ? ` (₹${Number(item.rateSqft).toLocaleString('en-IN')}/sq.ft)` : ''}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* ── Contextual Estimate Callout ── */}
       <section className="max-w-7xl mx-auto px-6 lg:px-12 pb-16">
         <div className="p-6 bg-white border border-[#D8D8D2] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-widest text-[#07558F] font-mono">DSR RATE LIBRARY</span>
-            <h4 className="font-display text-base font-bold text-[#111822] mt-0.5">Indicative Cost Estimation</h4>
+            <h4 className="font-display text-base font-bold text-[#111822]">Need an Estimate for Your Site?</h4>
             <p className="text-xs text-[#6B6B67] mt-1">
-              Need preliminary budgeting? Search government and standard schedule rates for construction and civil items.
+              Use our rate and area calculator or request a custom quote for your project.
             </p>
           </div>
           <Link
             to="/estimate"
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-[#07558F] text-[#07558F] hover:bg-[#07558F] hover:text-white text-xs font-bold uppercase tracking-wider transition-colors shrink-0"
           >
-            <span>Explore DSR Rates</span>
+            <span>Open Cost Calculator</span>
             <FiArrowRight size={14} />
           </Link>
         </div>

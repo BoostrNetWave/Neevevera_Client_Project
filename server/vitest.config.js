@@ -9,8 +9,8 @@ export default defineConfig({
     // Environment variables injected for every test run
     env: {
       NODE_ENV:   'test',
-      JWT_SECRET: 'neevevera-test-secret-do-not-use-in-production',
-      JWT_REFRESH_SECRET: 'neevevera-refresh-secret-do-not-use',
+      JWT_SECRET: 'neevevara-test-secret-do-not-use-in-production',
+      JWT_REFRESH_SECRET: 'neevevara-refresh-secret-do-not-use',
       CLOUDINARY_CLOUD_NAME: 'test_cloud',
       CLOUDINARY_API_KEY: 'test_key',
       CLOUDINARY_API_SECRET: 'test_secret',

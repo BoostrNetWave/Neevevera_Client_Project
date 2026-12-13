@@ -1,9 +1,10 @@
-import React, { useEffect } from 'react'
+import { useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 
 // Layout
 import Layout from './components/layout/Layout'
+import ScrollToTop from './components/ScrollToTop';
 import AdminLayout from './components/admin/AdminLayout'
 
 // Phase 1 — Public Pages
@@ -11,6 +12,7 @@ import Home from './pages/Home'
 import About from './pages/About'
 import Services from './pages/Services'
 import ServiceDetail from './pages/ServiceDetail'
+import SubServiceDetail from './pages/SubServiceDetail'
 import Projects from './pages/Projects'
 import ProjectDetail from './pages/ProjectDetail'
 import Gallery from './pages/Gallery'
@@ -24,11 +26,15 @@ import ArticleDetail from './pages/ArticleDetail'
 import Newsletter from './pages/Newsletter'
 import Podcast from './pages/Podcast'
 import Contact from './pages/Contact'
+import Enquiry from './pages/Enquiry'
 import Search from './pages/Search'
 import Vendors from './pages/Vendors'
+import VendorDashboard from './pages/VendorDashboard'
 import Research from './pages/Research'
 import Estimate from './pages/Estimate'
 import Partners from './pages/Partners'
+import InvestorEnquiry from './pages/InvestorEnquiry'
+import DynamicPage from './pages/DynamicPage'
 import BookInspection from './pages/BookInspection'
 import InspectionStatus from './pages/InspectionStatus'
 import Terms from './pages/legal/Terms'
@@ -41,6 +47,7 @@ import NotFound from './pages/NotFound'
 import AdminLogin        from './pages/admin/Login'
 import AdminDashboard    from './pages/admin/Dashboard'
 import AdminHome         from './pages/admin/Home'
+import AdminPages        from './pages/admin/Pages'
 import AdminCompany      from './pages/admin/Company'
 import AdminServices     from './pages/admin/Services'
 import AdminProjects     from './pages/admin/Projects'
@@ -68,7 +75,8 @@ import { trackIncomingReferral } from './utils/referralTracking'
 const ProtectedRoute = ({ children }) => {
   const authed = localStorage.getItem('admin_authed');
   const token = localStorage.getItem('admin_token');
-  if (!authed || !token) {
+  const cookieOnly = import.meta.env.PROD && window.location.protocol === 'https:';
+  if (!authed || (!cookieOnly && !token)) {
     return <Navigate to="/admin/login" replace />
   }
   return children
@@ -81,15 +89,18 @@ const App = () => {
   }, []);
 
   return (
-    <HelmetProvider>
-      <BrowserRouter>
-        <Routes>
+  <HelmetProvider>
+    <BrowserRouter>
+      <ScrollToTop />
+
+      <Routes>
           <Route path="/" element={<Layout />}>
             {/* Phase 1 — Public Website */}
             <Route index element={<Home />} />
             <Route path="about" element={<About />} />
             <Route path="services" element={<Services />} />
             <Route path="services/:slug" element={<ServiceDetail />} />
+            <Route path="services/:slug/:subSlug" element={<SubServiceDetail />} />
             <Route path="capabilities" element={<Navigate to="/services" replace />} />
             <Route path="projects" element={<Projects />} />
             <Route path="projects/:slug" element={<ProjectDetail />} />
@@ -104,14 +115,18 @@ const App = () => {
             <Route path="newsletter" element={<Newsletter />} />
             <Route path="podcast" element={<Podcast />} />
             <Route path="contact" element={<Contact />} />
+            <Route path="enquiry" element={<Enquiry />} />
             <Route path="search" element={<Search />} />
             <Route path="vendors" element={<Vendors />} />
+            <Route path="vendors/login" element={<Navigate to="/vendors?mode=login" replace />} />
+            <Route path="vendors/dashboard" element={<VendorDashboard />} />
             <Route path="freelancers" element={<Vendors />} />
             <Route path="research" element={<Research />} />
             <Route path="estimate" element={<Estimate />} />
             <Route path="estimate/items" element={<Estimate />} />
             <Route path="partners" element={<Partners />} />
             <Route path="partners/verify" element={<Partners />} />
+            <Route path="investor-enquiry" element={<InvestorEnquiry />} />
             <Route path="book-inspection" element={<BookInspection />} />
             <Route path="book-inspection/status" element={<InspectionStatus />} />
             <Route path="field/inspections" element={<Navigate to="/admin/field-inspections" replace />} />
@@ -129,6 +144,9 @@ const App = () => {
             <Route path="cancellation-policy" element={<Navigate to="/refund-policy" replace />} />
             <Route path="partner-terms" element={<PartnerTerms />} />
 
+            {/* Published CMS Dynamic Pages */}
+            <Route path=":slug" element={<DynamicPage />} />
+
             <Route path="*" element={<NotFound />} />
           </Route>
 
@@ -140,6 +158,7 @@ const App = () => {
 
             {/* Content */}
             <Route path="home"          element={<AdminHome />} />
+            <Route path="pages"         element={<AdminPages />} />
             <Route path="company"       element={<AdminCompany />} />
             <Route path="services"      element={<AdminServices />} />
             <Route path="projects"      element={<AdminProjects />} />

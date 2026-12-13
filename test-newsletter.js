@@ -1,7 +1,7 @@
 async function testNewsletter() {
   try {
     const data = {
-      email: 'demo-user-123@neevevera.com'
+      email: 'demo-user-123@neevevara.com'
     };
 
     console.log('Subscribing...');

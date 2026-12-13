@@ -21,12 +21,17 @@ const adminApi = axios.create({
   withCredentials: true,    // also send HttpOnly cookie if available
 });
 
-// ── Request interceptor: inject Bearer token ──────────────────
+const isCookieOnlyEnv = () =>
+  typeof window !== 'undefined' && import.meta.env.PROD && window.location.protocol === 'https:';
+
+// ── Request interceptor: inject Bearer token (dev / non-HTTPS only) ──
 adminApi.interceptors.request.use(config => {
-  const token = localStorage.getItem('admin_token');
-  if (token) {
-    config.headers = config.headers || {};
-    config.headers.Authorization = `Bearer ${token}`;
+  if (!isCookieOnlyEnv()) {
+    const token = localStorage.getItem('admin_token');
+    if (token) {
+      config.headers = config.headers || {};
+      config.headers.Authorization = `Bearer ${token}`;
+    }
   }
   return config;
 });
@@ -74,16 +79,16 @@ adminApi.interceptors.response.use(
         { withCredentials: true }
       );
 
-      // If the server returns a new token in the body, store it
+      // Only store token in localStorage outside HTTPS production; production relies on HttpOnly cookie
       const newToken = res.data?.accessToken;
-      if (newToken) {
+      if (newToken && !isCookieOnlyEnv()) {
         localStorage.setItem('admin_token', newToken);
       }
 
       processQueue(null, newToken);
 
-      // Retry original request with new token
-      if (newToken) {
+      // Retry original request with new token when using Bearer mode
+      if (newToken && !isCookieOnlyEnv()) {
         original.headers = original.headers || {};
         original.headers.Authorization = `Bearer ${newToken}`;
       }

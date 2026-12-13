@@ -125,7 +125,7 @@ export default function FieldInspections() {
   return (
     <div className="min-h-screen bg-[#F4F1EA] pb-16">
       <Helmet>
-        <title>Field Staff Inspections — Neevevera Portal</title>
+        <title>Field Staff Inspections — Neevevara Portal</title>
       </Helmet>
 
       {/* Header Banner */}

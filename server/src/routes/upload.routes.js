@@ -175,7 +175,7 @@ router.post(
     }
 
     // Integrity check: Ensure the signed upload actually matches our expected folder
-    const expectedPrefix = `neevevera/${context}/`;
+    const expectedPrefix = `neevevara/${context}/`;
     if (!publicId.startsWith(expectedPrefix)) {
       return res.status(400).json({ error: 'Invalid publicId for the specified context.' });
     }

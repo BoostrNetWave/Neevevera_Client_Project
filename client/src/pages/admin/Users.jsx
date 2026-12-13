@@ -145,7 +145,7 @@ const AdminUsers = () => {
           </div>
         </form>
       ) : (
-        <div className="bg-white border border-border-neutral rounded-sm overflow-hidden">
+        <div className="bg-white border border-border-neutral rounded-sm overflow-x-auto">
           {loading ? (
             <div className="flex items-center justify-center h-32 text-soft-grey gap-2 text-sm"><span className="material-symbols-outlined animate-spin">progress_activity</span>Loading...</div>
           ) : (

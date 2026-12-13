@@ -1,14 +1,22 @@
 import Blog from '../models/Blog.js';
+import NewsletterSubscriber from '../models/NewsletterSubscriber.js';
 import { paginate } from '../utils/paginate.js';
-import sendEmail from '../utils/mailer.js';
+import { notifyBlogPublished } from '../utils/emailNotifications.js';
 import { claimDocMedia, syncDocMediaUsage, releaseDocMedia } from '../utils/mediaFields.js';
+import { escapeRegex, pickFields, stripUnsafeHtml } from '../utils/sanitize.js';
+
+const BLOG_MUTABLE_FIELDS = [
+  'slug', 'title', 'type', 'category', 'content', 'excerpt', 'coverImage',
+  'author', 'tags', 'podcastUrl', 'externalSource', 'isPublished', 'publishedAt',
+];
 
 export const getBlogs = async (req, res) => {
   const query = { isDeleted: false, isPublished: true };
   if (req.query.category) query.category = req.query.category;
   if (req.query.type)     query.type     = req.query.type;
   if (req.query.search) {
-    query.title = { $regex: req.query.search, $options: 'i' };
+    const safeSearch = escapeRegex(req.query.search);
+    if (safeSearch) query.title = { $regex: safeSearch, $options: 'i' };
   }
   const data = await paginate(Blog, query, req, { sort: { publishedAt: -1 } });
   res.json({ success: true, ...data });
@@ -35,15 +43,15 @@ export const getAdminBlogById = async (req, res) => {
 };
 
 export const createBlog = async (req, res) => {
-  const blog = await Blog.create({ ...req.body, createdBy: req.user._id, isDeleted: false });
+  const safeData = pickFields(req.body, BLOG_MUTABLE_FIELDS);
+  if (typeof safeData.content === 'string') safeData.content = stripUnsafeHtml(safeData.content);
+  const blog = await Blog.create({ ...safeData, createdBy: req.user._id, isDeleted: false });
   await claimDocMedia('Blog', blog);
 
-  sendEmail({
-    to: "ayankhan987456@gmail.com",
-    subject: "New Blog Post ",
-    text: "Check out our latest blog post!",
-    html: `<p>Check out our latest blog post! Read it here: <a href="http://localhost:5173/insights/${blog.slug}">Read More</a></p>`
-  });
+  if (blog.isPublished) {
+    const subs = await NewsletterSubscriber.find({ isActive: true }).select('email').lean();
+    notifyBlogPublished(blog, subs.map(s => s.email));
+  }
 
   res.status(201).json({ success: true, data: blog });
 };
@@ -61,7 +69,8 @@ export const updateBlog = async (req, res) => {
       updatedBy: current.updatedBy, updatedAt: current.updatedAt,
     });
   }
-  const { lastKnownUpdatedAt, ...updateData } = req.body;
+  const updateData = pickFields(req.body, BLOG_MUTABLE_FIELDS);
+  if (typeof updateData.content === 'string') updateData.content = stripUnsafeHtml(updateData.content);
 
   if (updateData.isPublished && !current.publishedAt) updateData.publishedAt = new Date();
 
@@ -72,6 +81,11 @@ export const updateBlog = async (req, res) => {
   );
 
   await syncDocMediaUsage('Blog', current, updated);
+
+  if (updated.isPublished && !current.isPublished) {
+    const subs = await NewsletterSubscriber.find({ isActive: true }).select('email').lean();
+    notifyBlogPublished(updated, subs.map(s => s.email));
+  }
 
   res.json({ success: true, data: updated });
 };

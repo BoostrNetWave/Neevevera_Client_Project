@@ -9,7 +9,7 @@ const SEED_SERVICES = [
     category: 'construction',
     order: 1,
     shortDescription: 'Integrated residential, institutional, and commercial structural execution built to rigorous Indian and global engineering benchmarks.',
-    description: 'Neevevera provides integrated civil, structural, and infrastructure solutions compliant with National Building Code (NBC 2016) and relevant Indian Standards (IS Codes). We execute projects with full turnkey accountability from geotechnical surveys and deep piling to structural shell completion.',
+    description: 'Neevevara provides integrated civil, structural, and infrastructure solutions compliant with National Building Code (NBC 2016) and relevant Indian Standards (IS Codes). We execute projects with full turnkey accountability from geotechnical surveys and deep piling to structural shell completion.',
     image: '/images/client_hero.webp',
     benefits: [
       'IS 456 & IS 800 statutory compliance',

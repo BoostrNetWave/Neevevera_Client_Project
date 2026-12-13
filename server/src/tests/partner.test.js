@@ -47,13 +47,13 @@ beforeAll(async () => {
 
   adminToken = jwt.sign(
     { id: adminUser._id, role: 'admin' },
-    process.env.JWT_SECRET || 'neevevera-test-secret-do-not-use-in-production',
+    process.env.JWT_SECRET || 'neevevara-test-secret-do-not-use-in-production',
     { expiresIn: '1h' }
   );
 
   editorToken = jwt.sign(
     { id: editorUser._id, role: 'editor' },
-    process.env.JWT_SECRET || 'neevevera-test-secret-do-not-use-in-production',
+    process.env.JWT_SECRET || 'neevevara-test-secret-do-not-use-in-production',
     { expiresIn: '1h' }
   );
 }, 120000);
@@ -756,7 +756,7 @@ describe('Marketing Partner V1 — Steps 1 & 2 Tests', () => {
       expect(res.headers['content-type']).toMatch(/text\/csv/);
       expect(res.headers['cache-control']).toMatch(/no-store/);
       expect(res.headers['content-disposition']).toMatch(/attachment/);
-      expect(res.headers['content-disposition']).toMatch(/Neevevera_Partner_Incentives/);
+      expect(res.headers['content-disposition']).toMatch(/Neevevara_Partner_Incentives/);
 
       const lines = res.text.split('\n');
       expect(lines[0]).toContain('Ledger Key');

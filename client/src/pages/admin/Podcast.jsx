@@ -28,7 +28,7 @@ const MediaPicker = ({ onSelect, onClose }) => (
 // ═══════════════════════════════════════════════════════════════
 const EMPTY_FORM = {
   title: '', slug: '', episodeNumber: '', description: '',
-  guest: '', host: 'Neevevera Editorial', duration: '',
+  guest: '', host: 'Neevevara Editorial', duration: '',
   coverImage: '', audioUrl: '', transcript: '', tags: '',
   isPublished: false, season: 1,
 };
@@ -368,7 +368,7 @@ const PodcastList = ({ onCreate, onEdit }) => {
 
       {error && <div className="p-3 bg-red-50 text-red-700 text-sm rounded-sm border border-red-200">{error}</div>}
 
-      <div className="bg-white border border-border-neutral rounded-sm overflow-hidden">
+      <div className="bg-white border border-border-neutral rounded-sm overflow-x-auto">
         {loading ? (
           <div className="flex items-center justify-center h-32 text-soft-grey gap-2 text-sm">
             <span className="material-symbols-outlined animate-spin text-[20px]">progress_activity</span>Loading...

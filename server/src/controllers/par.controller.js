@@ -2,6 +2,19 @@ import mongoose from 'mongoose';
 import ParRate from '../models/ParRate.js';
 import ParLocation from '../models/ParLocation.js';
 import ParSettings from '../models/ParSettings.js';
+import { pickFields } from '../utils/sanitize.js';
+
+const PAR_RATE_MUTABLE_FIELDS = [
+  'code', 'category', 'subCategory', 'title', 'structuralSystem', 'floorHeightSpec',
+  'baseRate', 'unit', 'sqftFactor', 'sourceReference', 'pageNumber', 'edition',
+  'correctionSlip', 'applicableProvisions', 'isActive', 'auditNotes',
+];
+
+const PAR_LOCATION_MUTABLE_FIELDS = [
+  'locationCode', 'locationName', 'state', 'district', 'costIndex',
+  'baseIndexEdition', 'sourceCircular', 'effectiveDate', 'geographicalScope',
+  'isActive', 'notes',
+];
 
 // Safe decimal rounding helper
 function roundDec(val, decimals = 2) {
@@ -239,14 +252,15 @@ export const getParRatesAdmin = async (req, res) => {
 };
 
 export const createParRateAdmin = async (req, res) => {
-  const doc = new ParRate(req.body);
+  const doc = new ParRate(pickFields(req.body, PAR_RATE_MUTABLE_FIELDS));
   await doc.save();
   return res.status(201).json({ success: true, data: doc });
 };
 
 export const updateParRateAdmin = async (req, res) => {
   const { id } = req.params;
-  const item = await ParRate.findByIdAndUpdate(id, req.body, { new: true, runValidators: true });
+  const updates = pickFields(req.body, PAR_RATE_MUTABLE_FIELDS);
+  const item = await ParRate.findByIdAndUpdate(id, updates, { new: true, runValidators: true });
   if (!item) return res.status(404).json({ success: false, error: 'PAR rate record not found' });
   return res.json({ success: true, data: item });
 };
@@ -291,14 +305,15 @@ export const getParLocationsAdmin = async (req, res) => {
 };
 
 export const createParLocationAdmin = async (req, res) => {
-  const doc = new ParLocation(req.body);
+  const doc = new ParLocation(pickFields(req.body, PAR_LOCATION_MUTABLE_FIELDS));
   await doc.save();
   return res.status(201).json({ success: true, data: doc });
 };
 
 export const updateParLocationAdmin = async (req, res) => {
   const { id } = req.params;
-  const item = await ParLocation.findByIdAndUpdate(id, req.body, { new: true, runValidators: true });
+  const updates = pickFields(req.body, PAR_LOCATION_MUTABLE_FIELDS);
+  const item = await ParLocation.findByIdAndUpdate(id, updates, { new: true, runValidators: true });
   if (!item) return res.status(404).json({ success: false, error: 'Location record not found' });
   return res.json({ success: true, data: item });
 };

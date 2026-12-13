@@ -1,5 +1,5 @@
 /**
- * app.js — Neevevera Express Application
+ * app.js — Neevevara Express Application
  *
  * Architecture decisions (documented here for the team):
  *
@@ -33,6 +33,8 @@ import mongoose         from 'mongoose';
 import rateLimit        from 'express-rate-limit';
 
 const app = express();
+
+app.use(helmet());
 
 const PROD_ORIGINS = [
   'https://www.neevevara.com',
@@ -119,7 +121,7 @@ app.set('trust proxy', process.env.NODE_ENV === 'production' ? 1 : false);
 if (process.env.NODE_ENV !== 'test') {
   mongoose
     .connect(process.env.MONGO_URI)
-    .then(() => console.log('✅ MongoDB Atlas connected — Neevevera DB'))
+    .then(() => console.log('✅ MongoDB Atlas connected — Neevevara DB'))
     .catch(err => console.error('❌ MongoDB connection error:', err.message));
 }
 
@@ -127,7 +129,7 @@ if (process.env.NODE_ENV !== 'test') {
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'OK',
-    project: 'Neevevera Pvt. Ltd.',
+    project: 'Neevevara Pvt. Ltd.',
     env: process.env.NODE_ENV || 'development',
     timestamp: new Date(),
   });
@@ -157,6 +159,7 @@ import siteInspectionRoutes from './routes/siteInspection.routes.js';
 import researcherRoutes     from './routes/researcher.routes.js';
 import parRoutes            from './routes/par.routes.js';
 import partnerRoutes        from './routes/partner.routes.js';
+import pageRoutes           from './routes/page.routes.js';
 
 // ── Mount routes ──────────────────────────────────────────────
 // Public read — global rate limit only
@@ -175,6 +178,7 @@ app.use('/api/par',          parRoutes);
 app.use('/api/site-inspections', siteInspectionRoutes);
 app.use('/api/researchers',  researcherRoutes);
 app.use('/api/partners',     partnerRoutes);
+app.use('/api/pages',        pageRoutes);
 
 // Service Areas / PIN coverage (Feature Flagged)
 if (process.env.FEATURE_SERVICE_AREAS === 'true' || process.env.NODE_ENV === 'test') {

@@ -25,6 +25,11 @@ import RazorpayWebhookEvent    from '../models/RazorpayWebhookEvent.js';
 import ServiceArea             from '../models/ServiceArea.js';
 import { maskPhone, maskEmail }  from '../utils/masking.js';
 import sendEmail               from '../utils/mailer.js';
+import {
+  escapeHtml,
+  notifyInspectionConfirmed,
+  notifyInspectionUpdate,
+} from '../utils/emailNotifications.js';
 
 // ─── Razorpay client (lazy-initialised; only used when credentials exist) ───────
 function getRazorpayClient() {
@@ -147,6 +152,7 @@ export async function getConfig(req, res) {
         visitTypes:         settings.visitTypes,
         holdDurationSeconds: settings.holdDurationSeconds,
         bookingHorizonDays: settings.bookingHorizonDays,
+        maxBookingDate:     MAX_BOOKING_DATE_STR,
         cancellationWindowHours: settings.cancellationWindowHours,
         isRefundable:       settings.isRefundable,
       },
@@ -192,9 +198,91 @@ export async function checkCoverage(req, res) {
   }
 }
 
+// ─── Automatic Daily Slot Provisioning (no manual creation needed, through 2030) ──
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const MAX_BOOKING_DATE_STR = '2030-12-31';
+const MAX_BOOKING_END = new Date(`${MAX_BOOKING_DATE_STR}T23:59:59.999+05:30`);
+const DEFAULT_ROLLING_DAYS = 14;
+const MAX_PROVISION_DAYS_PER_CALL = 60;
+
+const DEFAULT_DAILY_WINDOWS = [
+  { start: '09:00', end: '11:00', label: 'Morning (9 AM to 11 AM)' },
+  { start: '11:00', end: '13:00', label: 'Midday (11 AM to 1 PM)' },
+  { start: '14:00', end: '16:00', label: 'Afternoon (2 PM to 4 PM)' },
+  { start: '16:00', end: '18:00', label: 'Evening (4 PM to 6 PM)' },
+];
+
+function toIstDateString(date) {
+  return new Date(date.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
 /**
- * GET /api/site-inspections/slots?pinCode=...&from=...&to=...
+ * Idempotently ensures standard IST appointment windows exist across [startDate, endDate]
+ * up through 2030-12-31. Uses $setOnInsert so admin blocks, custom capacities, and active
+ * booking/hold counters on existing slots are never overwritten.
+ */
+async function ensureDefaultSlotsForDateRange(startDate, endDate, settings) {
+  const now = new Date();
+  const effectiveStart = startDate > now ? startDate : now;
+  const effectiveEnd = endDate < MAX_BOOKING_END ? endDate : MAX_BOOKING_END;
+  if (effectiveStart > effectiveEnd) return;
+
+  const capacity = Math.max(Number(settings?.maxBookingsPerSlot) || 3, 1);
+  const startYmd = toIstDateString(effectiveStart);
+  const endYmd = toIstDateString(effectiveEnd);
+
+  let cursor = new Date(`${startYmd}T00:00:00.000+05:30`);
+  const endMidnight = new Date(`${endYmd}T00:00:00.000+05:30`);
+  const ops = [];
+  let daysCount = 0;
+
+  while (cursor <= endMidnight && daysCount < MAX_PROVISION_DAYS_PER_CALL) {
+    const ymd = toIstDateString(cursor);
+    for (const win of DEFAULT_DAILY_WINDOWS) {
+      const slotStart = new Date(`${ymd}T${win.start}:00.000+05:30`);
+      const slotEnd = new Date(`${ymd}T${win.end}:00.000+05:30`);
+      if (slotStart > now && slotEnd <= MAX_BOOKING_END) {
+        ops.push({
+          updateOne: {
+            filter: { startTime: slotStart },
+            update: {
+              $setOnInsert: {
+                startTime: slotStart,
+                endTime: slotEnd,
+                capacity,
+                label: win.label,
+                bookedCount: 0,
+                reservedCount: 0,
+                isBlocked: false,
+              },
+            },
+            upsert: true,
+          },
+        });
+      }
+    }
+    cursor = new Date(cursor.getTime() + 86400000);
+    daysCount += 1;
+  }
+
+  if (ops.length === 0) return;
+
+  try {
+    await InspectionSlot.bulkWrite(ops, { ordered: false });
+  } catch (err) {
+    // Ignore benign duplicate key races on concurrent upserts
+    const onlyDupKeys =
+      err?.code === 11000 ||
+      (Array.isArray(err?.writeErrors) && err.writeErrors.every((e) => e.code === 11000));
+    if (!onlyDupKeys) throw err;
+  }
+}
+
+/**
+ * GET /api/site-inspections/slots?pinCode=...&from=...&to=...&date=YYYY-MM-DD
  * Returns available slots (open, future, has capacity) after coverage validation.
+ * Automatically provisions standard daily slots up through 2030-12-31 so no manual
+ * slot creation is required.
  */
 export async function getAvailableSlots(req, res) {
   const settings = await getOrCreateSettings();
@@ -202,7 +290,7 @@ export async function getAvailableSlots(req, res) {
     return res.status(503).json({ success: false, error: 'Online booking is not currently available. Please contact us directly.' });
   }
 
-  const { pinCode, from, to } = req.query;
+  const { pinCode, from, to, date } = req.query;
 
   // Coverage check
   if (pinCode) {
@@ -212,17 +300,57 @@ export async function getAvailableSlots(req, res) {
     }
   }
 
-  const now    = new Date();
-  const fromDate = from ? new Date(from) : now;
-  const toDate   = to ? new Date(to) : new Date(now.getTime() + settings.bookingHorizonDays * 86400000);
-
-  // Clamp to booking horizon
-  const horizonLimit = new Date(now.getTime() + settings.bookingHorizonDays * 86400000);
-  const effectiveTo  = toDate > horizonLimit ? horizonLimit : toDate;
+  const now = new Date();
 
   try {
+    let queryStart;
+    let queryEnd;
+
+    if (date) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return res.status(400).json({ success: false, error: 'Invalid date format. Expected YYYY-MM-DD.' });
+      }
+      const dayStart = new Date(`${date}T00:00:00.000+05:30`);
+      const dayEnd = new Date(`${date}T23:59:59.999+05:30`);
+      if (Number.isNaN(dayStart.getTime())) {
+        return res.status(400).json({ success: false, error: 'Invalid date value.' });
+      }
+      if (dayStart > MAX_BOOKING_END) {
+        return res.json({ success: true, data: [], maxBookingDate: MAX_BOOKING_DATE_STR });
+      }
+
+      await ensureDefaultSlotsForDateRange(dayStart, dayEnd, settings);
+      queryStart = dayStart > now ? dayStart : now;
+      queryEnd = dayEnd < MAX_BOOKING_END ? dayEnd : MAX_BOOKING_END;
+    } else {
+      const horizonDays = Math.max(settings.bookingHorizonDays || DEFAULT_ROLLING_DAYS, DEFAULT_ROLLING_DAYS);
+      const fromDate = from ? new Date(from) : now;
+      const defaultTo = new Date(now.getTime() + DEFAULT_ROLLING_DAYS * 86400000);
+      const toDate = to ? new Date(to) : defaultTo;
+
+      const horizonLimit = new Date(now.getTime() + horizonDays * 86400000);
+      const maxCap = horizonLimit < MAX_BOOKING_END ? horizonLimit : MAX_BOOKING_END;
+      queryStart = fromDate > now ? fromDate : now;
+      queryEnd = toDate > maxCap ? maxCap : toDate;
+
+      const autoEnd = new Date(now.getTime() + DEFAULT_ROLLING_DAYS * 86400000);
+      const effectiveAutoEnd = autoEnd < queryEnd ? autoEnd : queryEnd;
+
+      // Auto-provision rolling slots for covered-PIN public requests, or when no future slots exist
+      if (pinCode) {
+        await ensureDefaultSlotsForDateRange(now, effectiveAutoEnd, settings);
+      } else {
+        const existingFutureCount = await InspectionSlot.countDocuments({
+          startTime: { $gte: queryStart, $lte: queryEnd },
+        });
+        if (existingFutureCount === 0) {
+          await ensureDefaultSlotsForDateRange(now, effectiveAutoEnd, settings);
+        }
+      }
+    }
+
     const slots = await InspectionSlot.find({
-      startTime: { $gte: fromDate > now ? fromDate : now, $lte: effectiveTo },
+      startTime: { $gte: queryStart, $lte: queryEnd },
       isBlocked: false,
     }).sort({ startTime: 1 });
 
@@ -239,7 +367,7 @@ export async function getAvailableSlots(req, res) {
         // Never expose: capacity, bookedCount, reservedCount, assignedStaffId
       }));
 
-    return res.json({ success: true, data: available });
+    return res.json({ success: true, data: available, maxBookingDate: MAX_BOOKING_DATE_STR });
   } catch (err) {
     console.error('[SiteInspection] getAvailableSlots error:', err.message);
     return res.status(500).json({ success: false, error: 'Failed to load available slots.' });
@@ -457,19 +585,19 @@ export async function createBooking(req, res) {
     if (booking.customerEmail) {
       await sendEmail({
         to: booking.customerEmail,
-        subject: `Site Visit Request — ${booking.bookingRef} | Neevevera Pvt. Ltd.`,
+        subject: `Site Visit Request — ${booking.bookingRef} | Neevevara Pvt. Ltd.`,
         html: `
-          <p>Dear ${booking.customerName},</p>
+          <p>Dear ${escapeHtml(booking.customerName)},</p>
           <p>Your site inspection request has been received.</p>
           <table border="0" cellpadding="4">
-            <tr><td><strong>Booking Ref:</strong></td><td>${booking.bookingRef}</td></tr>
-            <tr><td><strong>Visit Date:</strong></td><td>${visitDate} (IST)</td></tr>
-            <tr><td><strong>Site:</strong></td><td>${booking.siteAddress}, ${booking.district}</td></tr>
+            <tr><td><strong>Booking Ref:</strong></td><td>${escapeHtml(booking.bookingRef)}</td></tr>
+            <tr><td><strong>Visit Date:</strong></td><td>${escapeHtml(visitDate)} (IST)</td></tr>
+            <tr><td><strong>Site:</strong></td><td>${escapeHtml(booking.siteAddress)}, ${escapeHtml(booking.district)}</td></tr>
             <tr><td><strong>Token Amount:</strong></td><td>₹${settings.tokenAmountPaise / 100}</td></tr>
             <tr><td><strong>Status:</strong></td><td>${settings.paymentsEnabled ? 'Awaiting Payment' : 'Received (Payment offline)'}</td></tr>
           </table>
-          <p>${settings.disclaimerText}</p>
-          <p>Thank you,<br/>Neevevera Private Limited</p>
+          <p>${escapeHtml(settings.disclaimerText)}</p>
+          <p>Thank you,<br/>Neevevara Private Limited</p>
         `,
       });
     }
@@ -480,12 +608,12 @@ export async function createBooking(req, res) {
       html: `
         <p>New site inspection booking received.</p>
         <table border="0" cellpadding="4">
-          <tr><td><strong>Ref:</strong></td><td>${booking.bookingRef}</td></tr>
-          <tr><td><strong>Name:</strong></td><td>${booking.customerName}</td></tr>
-          <tr><td><strong>Phone:</strong></td><td>${booking.customerPhone}</td></tr>
-          <tr><td><strong>PIN:</strong></td><td>${booking.pinCode} — ${booking.district}</td></tr>
-          <tr><td><strong>Visit:</strong></td><td>${visitDate} (IST)</td></tr>
-          <tr><td><strong>Type:</strong></td><td>${booking.visitType}</td></tr>
+          <tr><td><strong>Ref:</strong></td><td>${escapeHtml(booking.bookingRef)}</td></tr>
+          <tr><td><strong>Name:</strong></td><td>${escapeHtml(booking.customerName)}</td></tr>
+          <tr><td><strong>Phone:</strong></td><td>${escapeHtml(booking.customerPhone)}</td></tr>
+          <tr><td><strong>PIN:</strong></td><td>${escapeHtml(booking.pinCode)} — ${escapeHtml(booking.district)}</td></tr>
+          <tr><td><strong>Visit:</strong></td><td>${escapeHtml(visitDate)} (IST)</td></tr>
+          <tr><td><strong>Type:</strong></td><td>${escapeHtml(booking.visitType)}</td></tr>
         </table>
       `,
     });
@@ -641,19 +769,19 @@ export async function verifyPayment(req, res) {
       if (booking.customerEmail) {
         await sendEmail({
           to: booking.customerEmail,
-          subject: `Booking Confirmed — ${booking.bookingRef} | Neevevera Pvt. Ltd.`,
+          subject: `Booking Confirmed — ${booking.bookingRef} | Neevevara Pvt. Ltd.`,
           html: `
-            <p>Dear ${booking.customerName},</p>
+            <p>Dear ${escapeHtml(booking.customerName)},</p>
             <p>Your site inspection has been <strong>confirmed</strong>.</p>
             <table border="0" cellpadding="4">
-              <tr><td><strong>Booking Ref:</strong></td><td>${booking.bookingRef}</td></tr>
-              <tr><td><strong>Visit Date:</strong></td><td>${visitDate} (IST)</td></tr>
-              <tr><td><strong>Site:</strong></td><td>${booking.siteAddress}</td></tr>
-              <tr><td><strong>Token Paid:</strong></td><td>₹${booking.amountPaise / 100} ${booking.currency}</td></tr>
-              <tr><td><strong>Payment Ref:</strong></td><td>${razorpay_payment_id}</td></tr>
+              <tr><td><strong>Booking Ref:</strong></td><td>${escapeHtml(booking.bookingRef)}</td></tr>
+              <tr><td><strong>Visit Date:</strong></td><td>${escapeHtml(visitDate)} (IST)</td></tr>
+              <tr><td><strong>Site:</strong></td><td>${escapeHtml(booking.siteAddress)}</td></tr>
+              <tr><td><strong>Token Paid:</strong></td><td>₹${booking.amountPaise / 100} ${escapeHtml(booking.currency)}</td></tr>
+              <tr><td><strong>Payment Ref:</strong></td><td>${escapeHtml(razorpay_payment_id)}</td></tr>
             </table>
             <p>Our team will contact you before the visit. Please keep this reference handy.</p>
-            <p>Thank you,<br/>Neevevera Private Limited</p>
+            <p>Thank you,<br/>Neevevara Private Limited</p>
           `,
         });
       }
@@ -921,6 +1049,7 @@ async function _handlePaymentCaptured({ orderId, paymentId, amountPaise, currenc
     recordTransition(booking, 'confirmed', 'captured', { note: 'Confirmed via webhook payment.captured.' });
     booking.holdExpiresAt = null;
     await booking.save();
+    notifyInspectionConfirmed(booking, paymentId);
   }
 }
 
@@ -1015,21 +1144,38 @@ export async function adminUpdateSettings(req, res) {
 // ── Slot management ──────────────────────────────────────────────────────────────
 
 export async function adminGetSlots(req, res) {
-  const { from, to } = req.query;
-  const query = {};
-  if (from) query.startTime = { $gte: new Date(from) };
-  if (to) query.startTime = { ...query.startTime, $lte: new Date(to) };
+  try {
+    const { from, to, includePast } = req.query;
+    const settings = await getOrCreateSettings();
 
-  const slots = await InspectionSlot.find(query)
-    .sort({ startTime: 1 })
-    .populate('assignedStaffId', 'name email')
-    .populate('createdBy', 'name');
-  return res.json({ success: true, data: slots });
+    // Ensure at least the upcoming 7 days have standard slots ready for review/blocking
+    const now = new Date();
+    await ensureDefaultSlotsForDateRange(now, new Date(now.getTime() + 7 * 86400000), settings);
+
+    const query = {};
+    if (from || to) {
+      query.startTime = {};
+      if (from) query.startTime.$gte = new Date(from);
+      if (to) query.startTime.$lte = new Date(to);
+    } else if (includePast !== '1') {
+      const todayIstMidnight = new Date(`${toIstDateString(now)}T00:00:00.000+05:30`);
+      query.startTime = { $gte: todayIstMidnight };
+    }
+
+    const slots = await InspectionSlot.find(query)
+      .sort({ startTime: 1 })
+      .limit(120)
+      .populate('assignedStaffId', 'name email')
+      .populate('createdBy', 'name');
+    return res.json({ success: true, data: slots });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
 }
 
 export async function adminCreateSlot(req, res) {
   try {
-    const { startTime, endTime, capacity } = req.body;
+    const { startTime, endTime, capacity, label } = req.body;
     if (!startTime || !endTime) return res.status(400).json({ success: false, error: 'startTime and endTime are required.' });
     if (new Date(startTime) <= new Date()) return res.status(400).json({ success: false, error: 'Slot must be in the future.' });
 
@@ -1037,6 +1183,7 @@ export async function adminCreateSlot(req, res) {
       startTime: new Date(startTime),
       endTime:   new Date(endTime),
       capacity:  capacity || 2,
+      ...(label?.trim() ? { label: label.trim() } : {}),
       createdBy: req.user._id,
     });
     return res.status(201).json({ success: true, data: slot });
@@ -1119,6 +1266,12 @@ export async function adminAssignStaff(req, res) {
     { new: true }
   ).select('+assignedStaffId');
   if (!booking) return res.status(404).json({ success: false, error: 'Booking not found.' });
+  if (staffId) {
+    notifyInspectionUpdate(booking, {
+      heading: 'Engineer Assigned to Your Site Visit',
+      summary: 'A certified field engineer has been assigned to your scheduled site inspection.',
+    });
+  }
   return res.json({ success: true, data: serializeBookingAdmin(booking) });
 }
 
@@ -1167,6 +1320,12 @@ export async function adminReschedule(req, res) {
     await session.endSession();
   }
 
+  notifyInspectionUpdate(booking, {
+    heading: 'Site Inspection Rescheduled',
+    summary: 'Your site inspection appointment has been rescheduled to a new date and time.',
+    reason: reason || undefined,
+  });
+
   return res.json({ success: true, data: serializeBookingAdmin(booking) });
 }
 
@@ -1189,6 +1348,11 @@ export async function adminCancelBooking(req, res) {
   booking.cancellationReason = reason || 'Cancelled by admin.';
   recordTransition(booking, 'cancelled', null, { changedBy: req.user._id, note: reason });
   await booking.save();
+  notifyInspectionUpdate(booking, {
+    heading: 'Site Inspection Cancelled',
+    summary: 'Your site inspection appointment has been cancelled.',
+    reason: booking.cancellationReason,
+  });
   return res.json({ success: true, message: 'Booking cancelled.' });
 }
 
@@ -1228,6 +1392,12 @@ export async function adminRequestRefund(req, res) {
 
     recordTransition(booking, null, 'refund_pending', { changedBy: req.user._id, note: `Refund initiated: ${reason}` });
     await booking.save();
+
+    notifyInspectionUpdate(booking, {
+      heading: 'Booking Refund Initiated',
+      summary: `A refund of ₹${refundAmount / 100} has been initiated to your original payment method.`,
+      reason,
+    });
 
     return res.json({ success: true, refundId: refund.id, refundStatus: refund.status });
   } catch (rzpErr) {

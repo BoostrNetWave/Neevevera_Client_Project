@@ -65,7 +65,7 @@ const AdminHome = () => {
     introHeadline: '', introBody: '',
     featuredServiceIds: [], featuredProjectIds: [],
     stats: [{ label: 'Projects Completed', value: '150', suffix: '+' }],
-    whyChooseUsTitle: 'Why Choose Neevevera?',
+    whyChooseUsTitle: 'Why Choose Neevevara?',
     whyChooseUsPoints: [{ title: '', body: '', icon: '' }],
     ctaTitle: 'Ready to Build?', ctaBody: '', ctaButtonLabel: 'Contact Us', ctaButtonLink: '/contact',
   };
@@ -231,7 +231,7 @@ const AdminHome = () => {
         <div className="space-y-3">
           {form.stats.map((stat, i) => (
             <div key={i} className="flex gap-3 items-center">
-              <div className="flex-1 grid grid-cols-3 gap-3">
+              <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
                 <Input value={stat.value} onChange={e => setStat(i, 'value', e.target.value)} placeholder="150" />
                 <Input value={stat.suffix} onChange={e => setStat(i, 'suffix', e.target.value)} placeholder="+" />
                 <Input value={stat.label} onChange={e => setStat(i, 'label', e.target.value)} placeholder="Projects Completed" />
@@ -241,7 +241,7 @@ const AdminHome = () => {
               </button>
             </div>
           ))}
-          <div className="text-[10px] text-soft-grey grid grid-cols-3 gap-3 pr-9">
+          <div className="hidden sm:grid text-[10px] text-soft-grey grid-cols-3 gap-3 pr-9">
             <span className="text-center">Value</span>
             <span className="text-center">Suffix (e.g. +, %)</span>
             <span className="text-center">Label</span>
@@ -255,14 +255,14 @@ const AdminHome = () => {
       {/* ── Why Choose Us ── */}
       <Section title="Why Choose Us" icon="verified">
         <Field label="Section Title">
-          <Input value={form.whyChooseUsTitle} onChange={e => set('whyChooseUsTitle', e.target.value)} placeholder="Why Choose Neevevera?" />
+          <Input value={form.whyChooseUsTitle} onChange={e => set('whyChooseUsTitle', e.target.value)} placeholder="Why Choose Neevevara?" />
         </Field>
         <div className="space-y-4 pt-1">
           {form.whyChooseUsPoints.map((pt, i) => (
             <div key={i} className="flex gap-3 items-start p-3 bg-surface-warm rounded-sm border border-border-neutral">
-              <div className="flex-1 grid grid-cols-3 gap-3">
+              <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
                 <Input value={pt.title} onChange={e => setPoint(i, 'title', e.target.value)} placeholder="Title" />
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <Input value={pt.body} onChange={e => setPoint(i, 'body', e.target.value)} placeholder="Short description..." />
                 </div>
               </div>

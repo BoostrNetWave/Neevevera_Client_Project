@@ -189,7 +189,7 @@ const AdminEnquiries = () => {
       )}
 
       {/* ── Table ── */}
-      <div className="bg-white border border-border-neutral rounded-sm overflow-hidden">
+      <div className="bg-white border border-border-neutral rounded-sm overflow-x-auto">
         {loading ? (
           <div className="flex items-center justify-center h-32 text-soft-grey gap-2 text-sm">
             <span className="material-symbols-outlined animate-spin text-[20px]">progress_activity</span>Loading...
@@ -365,7 +365,10 @@ const AdminEnquiries = () => {
                     ['Email',          drawer.row.email],
                     ['Phone',          drawer.row.phone || '—'],
                     ['Type',           (drawer.row.type || 'contact').replace(/[-_]/g, ' ')],
-                    ['Service',        drawer.row.serviceCategory || 'General'],
+                    ['Category / Topic', drawer.row.serviceCategory || 'General'],
+                    ...(drawer.row.service ? [['Related Project / Service', drawer.row.service]] : []),
+                    ...(drawer.row.module ? [['Sub-Service / Reference', drawer.row.module]] : []),
+                    ...(drawer.row.vendorRegion ? [['Location', drawer.row.vendorRegion]] : []),
                     ['Date',           new Date(drawer.row.createdAt).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' })],
                   ].map(([label, value]) => (
                     <div key={label}>

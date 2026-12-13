@@ -308,7 +308,7 @@ export default function Estimate() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Neevevera_DSR_Estimate_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `Neevevara_DSR_Estimate_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -409,7 +409,7 @@ export default function Estimate() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Neevevera_Plinth_Area_Estimate_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `Neevevara_Plinth_Area_Estimate_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -418,72 +418,50 @@ export default function Estimate() {
   return (
     <div className="w-full bg-[#FAF9F6] min-h-screen text-[#171717] pb-16">
       <Helmet>
-        <title>DSR Rate & Plinth Area Cost Calculator | Neevevera Private Limited</title>
+        <title>DSR Rate & Plinth Area Cost Calculator | Neevevara Private Limited</title>
         <meta
           name="description"
           content="Calculate construction costs with official CPWD Delhi Schedule of Rates (DSR) and Plinth Area Rates (PAR 2025). Transparent engineering estimation for residential and commercial projects in Odisha."
         />
       </Helmet>
 
-      {/* ── Breadcrumb Bar ── */}
-      <div className="border-b border-[#DDDAD1]/70 bg-[#F2EFE9] py-3">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2 text-[#6B6B67]">
-            <Link to="/" className="text-[#07558F] hover:underline font-semibold">Home</Link>
-            <span>/</span>
-            <Link to="/services" className="text-[#07558F] hover:underline font-semibold">Services</Link>
-            <span>/</span>
-            <span className="text-[#111822] font-semibold">Cost Estimator</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-mono text-[#07558F] bg-[#07558F]/10 px-2.5 py-0.5 rounded-full font-bold">
-              CPWD DSR &amp; PAR 2025 STANDARDS
-            </span>
-          </div>
-        </div>
-      </div>
-
       {/* ── Hero Banner ── */}
       <section className="pt-8 pb-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-b border-[#E3E2DA]">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#07558F]/10 text-[#07558F] rounded-full text-[11px] font-bold font-mono uppercase tracking-wider mb-2">
-              <span className="material-symbols-outlined text-[15px]">calculate</span>
-              <span>ESTA SOFTWARE-COMPLIANT ESTIMATION ENGINE</span>
-            </div>
-            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#111822] tracking-tight">
-              Interactive Construction Cost &amp; Rate Calculator
+            <h1 className="font-display text-2xl sm:text-4xl font-extrabold text-[#111822] tracking-tight">
+              Construction Cost Calculator
             </h1>
-            <p className="text-sm sm:text-base text-[#4B5563] mt-2 max-w-3xl leading-relaxed">
-              Calculate turnkey construction costs via floor-wise <strong>Plinth Area Rates (PAR 2025)</strong> or itemize specialized civil, painting, RCC, and masonry schedules via <strong>Delhi Schedule of Rates (DSR)</strong>.
+            <p className="text-sm sm:text-base text-[#4B5563] mt-2 max-w-2xl leading-relaxed">
+              Estimate your project cost either by entering your floor area in <strong>Sq.Ft</strong> or by selecting individual work items from standard <strong>CPWD DSR</strong> rates.
             </p>
           </div>
 
           {/* Calculator Mode Switcher Tabs */}
-          <div className="shrink-0 flex items-center p-1 bg-[#EDEBE4] rounded-2xl border border-[#DDDAD1] shadow-2xs">
+          <div className="w-full lg:w-auto shrink-0 grid grid-cols-1 min-[420px]:grid-cols-2 lg:flex items-stretch lg:items-center gap-1 p-1 bg-[#EDEBE4] rounded-2xl border border-[#DDDAD1] shadow-2xs">
             <button
               type="button"
               onClick={() => setActiveTab('dsr')}
-              className={`px-4 py-2.5 rounded-xl text-xs font-bold font-display uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer ${
+              className={`px-3 sm:px-4 py-2.5 rounded-xl text-xs font-bold font-display uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer ${
                 activeTab === 'dsr'
                   ? 'bg-white text-[#07558F] shadow-sm'
                   : 'text-gray-600 hover:text-black'
               }`}
             >
-              <FiLayers className="w-3.5 h-3.5 text-[#07558F]" />
-              <span>DSR Item Schedule</span>
+              <FiLayers className="w-3.5 h-3.5 text-[#07558F] shrink-0" />
+              <span>Item-Wise Rates (DSR)</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('plinth')}
-              className={`px-4 py-2.5 rounded-xl text-xs font-bold font-display uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer ${
+              className={`px-3 sm:px-4 py-2.5 rounded-xl text-xs font-bold font-display uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer ${
                 activeTab === 'plinth'
                   ? 'bg-[#07558F] text-white shadow-sm'
                   : 'text-gray-600 hover:text-black'
               }`}
             >
-              <FiHome className="w-3.5 h-3.5" />
-              <span>Plinth Area Calculator (PAR 2025)</span>
+              <FiHome className="w-3.5 h-3.5 shrink-0" />
+              <span>Area Calculator (Sq.Ft)</span>
             </button>
           </div>
         </div>
@@ -494,14 +472,6 @@ export default function Estimate() {
          ───────────────────────────────────────────────────────────── */}
       {activeTab === 'dsr' && (
         <section className="pt-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-          {/* Limited Preview Disclaimer */}
-          <div className="mb-6 p-4 bg-amber-50/80 border border-amber-200/90 rounded-2xl flex items-start gap-3 text-amber-900 text-xs leading-relaxed">
-            <span className="material-symbols-outlined text-amber-600 text-lg shrink-0 mt-0.5">info</span>
-            <div>
-              <strong className="font-bold font-display uppercase tracking-wide text-[11px] block mb-0.5">Phase 1 Preview Catalogue (26 Curated DSR 2023 Items)</strong>
-              This public calculator currently hosts a verified sample subset of 26 structural and finishing items from CPWD DSR 2023. Full indexing of DSR 2023 Volumes 1 &amp; 2 (comprising thousands of items across all sub-heads) is in progress. For complete tenders or custom items, please use our <em>Submit Quotation Enquiry</em> feature.
-            </div>
-          </div>
           {/* Quick Presets Bar */}
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 bg-[#F4F1EA] p-3 rounded-2xl border border-[#DDDAD1]/80">
             <span className="text-xs font-bold text-gray-700 flex items-center gap-1.5 font-display uppercase tracking-wider">
@@ -555,7 +525,7 @@ export default function Estimate() {
 
                 {/* Units & Quick Stats Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-3 text-xs pt-1 border-t border-gray-100">
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-gray-500 font-medium">Display Units:</span>
                     <div className="inline-flex rounded-lg border border-[#DDDAD1] p-0.5 bg-[#FAF9F6]">
                       <button
@@ -705,8 +675,8 @@ export default function Estimate() {
                         </div>
 
                         {/* Interactive Calculator Input & Live Cost Row */}
-                        <div className="bg-[#FAF9F6] p-3 rounded-xl border border-[#DDDAD1]/60 flex flex-wrap sm:flex-nowrap items-center justify-between gap-4">
-                          <div className="flex items-center gap-2">
+                        <div className="bg-[#FAF9F6] p-3 rounded-xl border border-[#DDDAD1]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+                          <div className="flex items-center justify-between sm:justify-start gap-2">
                             <label className="text-xs font-semibold text-[#111822] shrink-0">
                               Enter Quantity ({activeUnit}):
                             </label>
@@ -720,8 +690,8 @@ export default function Estimate() {
                             />
                           </div>
 
-                          <div className="flex items-center gap-4">
-                            <div className="text-right">
+                          <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4">
+                            <div className="text-left sm:text-right">
                               <span className="text-[10px] font-mono text-gray-500 uppercase block">
                                 Estimated Cost
                               </span>
@@ -788,13 +758,13 @@ export default function Estimate() {
             </div>
 
             {/* Right Column: Sticky Project BOQ Basket & Summary (4 Cols) */}
-            <div className="lg:col-span-4 space-y-6 sticky top-28">
+            <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-28">
               <div className="bg-white p-6 rounded-2xl border border-[#DDDAD1]/80 shadow-md space-y-5">
                 <div className="flex items-center justify-between pb-3 border-b border-[#DDDAD1]/50">
                   <div className="flex items-center gap-2">
                     <span className="material-symbols-outlined text-[#07558F] text-[20px]">shopping_cart</span>
                     <h2 className="font-display text-base font-bold text-[#111822]">
-                      Project BOQ Basket
+                      Your Selected Items
                     </h2>
                   </div>
                   <span className="font-mono text-xs font-bold bg-[#07558F]/10 text-[#07558F] px-2 py-0.5 rounded-full">
@@ -805,9 +775,9 @@ export default function Estimate() {
                 {basket.length === 0 ? (
                   <div className="py-8 text-center space-y-2 text-gray-400">
                     <FiFileText className="w-8 h-8 mx-auto text-gray-300" />
-                    <p className="text-xs">Your calculation basket is empty.</p>
+                    <p className="text-xs">No items added yet.</p>
                     <p className="text-[11px] text-gray-500">
-                      Search <span className="text-[#07558F] font-semibold">"painting"</span> or select an item on the left to start calculating your budget.
+                      Enter a quantity on any item on the left and click <span className="text-[#07558F] font-semibold">Add to Estimate</span>.
                     </p>
                   </div>
                 ) : (
@@ -877,20 +847,20 @@ export default function Estimate() {
                       ₹{grandTotal.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                     </span>
                   </div>
-                  <p className="text-[10px] text-gray-400 leading-tight pt-1">
-                    * Rates are indicative turnkey market rates including material, labour, and contractor overheads calibrated to CPWD schedule norms. Final BOQ issued upon site inspection.
+                  <p className="text-[11px] text-gray-500 leading-relaxed pt-1">
+                    <strong>How it works:</strong> Total = Sum of (Quantity × DSR Rate per unit). Final pricing is confirmed after site inspection.
                   </p>
                 </div>
 
                 {/* Action Buttons */}
                 <div className="space-y-2 pt-2">
                   <Link
-                    to={`/contact?service=dsr-estimate&items=${encodeURIComponent(
+                    to={`/enquiry?topic=${encodeURIComponent('Project / Quote Request')}&service=dsr-estimate&items=${encodeURIComponent(
                       basket.map((b) => `${b.itemNo}:${b.qty}`).join(',')
                     )}&total=${Math.round(grandTotal)}`}
                     className="w-full py-3 bg-[#07558F] text-white rounded-xl text-xs font-bold uppercase tracking-wider text-center block hover:bg-[#054370] transition-colors shadow-sm"
                   >
-                    Request Official BOQ &amp; Site Visit →
+                    Request a Quote &amp; Site Visit →
                   </Link>
 
                   <div className="grid grid-cols-2 gap-2">
@@ -946,14 +916,6 @@ export default function Estimate() {
          ───────────────────────────────────────────────────────────── */}
       {activeTab === 'plinth' && (
         <section className="pt-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-          {/* Draft Engineering Model Disclaimer */}
-          <div className="mb-6 p-4 bg-blue-50/70 border border-blue-200/80 rounded-2xl flex items-start gap-3 text-[#07558F] text-xs leading-relaxed">
-            <span className="material-symbols-outlined text-[#07558F] text-lg shrink-0 mt-0.5">engineering</span>
-            <div>
-              <strong className="font-bold font-display uppercase tracking-wide text-[11px] block mb-0.5">Preliminary Engineering Model (Pending Executive Sign-off)</strong>
-              Turnkey plinth-area rates, regional cost indices, and project durations are draft approximations based on CPWD PAR guidelines. These models remain subject to formal validation and engineering sign-off by Neevevera's Chief Structural Engineer before binding execution. Durations are marked unavailable pending this review.
-            </div>
-          </div>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             
             {/* Left Column: Project Specifications & Floor Configuration (7 Cols) */}
@@ -964,7 +926,7 @@ export default function Estimate() {
                 <div className="flex items-center gap-2 pb-2 border-b border-gray-100">
                   <FiHome className="text-[#07558F] text-lg" />
                   <h2 className="font-display text-base font-bold text-[#111822]">
-                    1. Select Building Type &amp; Classification
+                    1. Select Building Type
                   </h2>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -995,12 +957,12 @@ export default function Estimate() {
               </div>
 
               {/* Location & Cost Index Card */}
-              <div className="bg-white p-6 rounded-2xl border border-[#DDDAD1]/80 shadow-xs space-y-4">
-                <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+              <div className="bg-white p-4 sm:p-6 rounded-2xl border border-[#DDDAD1]/80 shadow-xs space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-100">
                   <div className="flex items-center gap-2">
                     <FiMapPin className="text-[#07558F] text-lg" />
                     <h2 className="font-display text-base font-bold text-[#111822]">
-                      2. Project Location &amp; Regional Cost Index
+                      2. Choose City / Location
                     </h2>
                   </div>
                   <span className="text-[11px] font-mono text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
@@ -1030,18 +992,18 @@ export default function Estimate() {
               </div>
 
               {/* Floor-wise Plinth Area Inputs */}
-              <div className="bg-white p-6 rounded-2xl border border-[#DDDAD1]/80 shadow-xs space-y-4">
-                <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+              <div className="bg-white p-4 sm:p-6 rounded-2xl border border-[#DDDAD1]/80 shadow-xs space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-100">
                   <div className="flex items-center gap-2">
-                    <FiLayers className="text-[#07558F] text-lg" />
+                    <FiLayers className="text-[#07558F] text-lg shrink-0" />
                     <h2 className="font-display text-base font-bold text-[#111822]">
-                      3. Floor-Wise Plinth Area Input (sq.ft)
+                      3. Enter Floor Area (in Sq.Ft)
                     </h2>
                   </div>
                   <button
                     type="button"
                     onClick={handleAddFloor}
-                    className="text-xs font-bold text-[#07558F] hover:underline flex items-center gap-1 cursor-pointer"
+                    className="text-xs font-bold text-[#07558F] hover:underline flex items-center gap-1 cursor-pointer shrink-0"
                   >
                     <FiPlus /> Add Floor
                   </button>
@@ -1051,21 +1013,21 @@ export default function Estimate() {
                   {floors.map((floor, idx) => (
                     <div
                       key={floor.id}
-                      className="flex items-center justify-between gap-3 p-3 bg-[#FAF9F6] rounded-xl border border-[#DDDAD1]/70"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 p-3 bg-[#FAF9F6] rounded-xl border border-[#DDDAD1]/70"
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
                         <span className="w-6 h-6 rounded-full bg-[#07558F]/10 text-[#07558F] font-mono text-xs font-bold flex items-center justify-center shrink-0">
                           {idx + 1}
                         </span>
-                        <div>
-                          <div className="font-display font-bold text-xs text-[#111822]">{floor.name}</div>
+                        <div className="min-w-0">
+                          <div className="font-display font-bold text-xs text-[#111822] truncate">{floor.name}</div>
                           <span className="text-[10px] font-mono text-gray-500">
                             {((parseFloat(floor.areaSqft) || 0) / 10.7639).toFixed(1)} m²
                           </span>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center justify-end gap-2 sm:gap-3">
                         <div className="flex items-center gap-1.5">
                           <input
                             type="number"
@@ -1073,7 +1035,7 @@ export default function Estimate() {
                             step="10"
                             value={floor.areaSqft}
                             onChange={(e) => handleFloorAreaChange(floor.id, e.target.value)}
-                            className="w-28 px-2.5 py-1.5 bg-white border border-[#D5D3C8] rounded-lg text-xs font-mono font-bold text-[#111822] text-right focus:outline-none focus:ring-1 focus:ring-[#07558F]"
+                            className="w-24 sm:w-28 px-2.5 py-1.5 bg-white border border-[#D5D3C8] rounded-lg text-xs font-mono font-bold text-[#111822] text-right focus:outline-none focus:ring-1 focus:ring-[#07558F]"
                           />
                           <span className="text-xs text-gray-500 font-medium">sq.ft</span>
                         </div>
@@ -1093,20 +1055,25 @@ export default function Estimate() {
                 </div>
 
                 <div className="flex items-center justify-between pt-2 border-t border-gray-100 text-xs">
-                  <span className="font-semibold text-gray-600">Total Built-Up Plinth Area:</span>
+                  <span className="font-semibold text-gray-600">Total Built-Up Area:</span>
                   <div className="font-mono text-right">
                     <strong className="text-sm font-bold text-[#07558F]">{totalPlinthAreaSqft.toLocaleString('en-IN')} sq.ft</strong>
                     <span className="text-[11px] text-gray-500 block">({totalPlinthAreaSqm.toFixed(1)} sq.m)</span>
                   </div>
                 </div>
+                {totalPlinthAreaSqft <= 0 && (
+                  <p className="text-xs text-red-600 font-medium">
+                    Please enter a floor area greater than 0 sq.ft to calculate an estimate.
+                  </p>
+                )}
               </div>
 
               {/* Finishing Quality Standard */}
-              <div className="bg-white p-6 rounded-2xl border border-[#DDDAD1]/80 shadow-xs space-y-3">
+              <div className="bg-white p-4 sm:p-6 rounded-2xl border border-[#DDDAD1]/80 shadow-xs space-y-3">
                 <h3 className="font-display text-xs font-bold text-[#111822] uppercase tracking-wider">
-                  4. Specification Standard
+                  4. Choose Finish Quality
                 </h3>
-                <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <button
                     type="button"
                     onClick={() => setSpecQuality('standard')}
@@ -1137,8 +1104,8 @@ export default function Estimate() {
             </div>
 
             {/* Right Column: Indicative Cost & Duration Summary (5 Cols) */}
-            <div className="lg:col-span-5 space-y-6 sticky top-28">
-              <div className="bg-white p-6 rounded-2xl border border-[#DDDAD1]/80 shadow-md space-y-5">
+            <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-28">
+              <div className="bg-white p-4 sm:p-6 rounded-2xl border border-[#DDDAD1]/80 shadow-md space-y-5">
                 <div className="flex items-center justify-between pb-3 border-b border-[#DDDAD1]/50">
                   <div className="flex items-center gap-2">
                     <span className="material-symbols-outlined text-[#07558F] text-[22px]">domain</span>
@@ -1154,14 +1121,17 @@ export default function Estimate() {
                 {/* Big Rate Per Sq.Ft Callout */}
                 <div className="p-4 bg-[#FAF9F6] rounded-xl border border-[#DDDAD1]/70 text-center space-y-1">
                   <span className="text-[11px] font-mono uppercase tracking-wider text-gray-500">
-                    Indicative Turnkey Plinth Rate
+                    Estimated Rate per Sq.Ft
                   </span>
                   <div className="font-mono text-2xl font-extrabold text-[#07558F]">
                     ₹{adjustedRateMinSqft.toLocaleString('en-IN')} – ₹{adjustedRateMaxSqft.toLocaleString('en-IN')}
                     <span className="text-xs font-normal text-gray-500"> / sq.ft</span>
                   </div>
-                  <div className="text-[10px] text-gray-500 font-mono">
-                    Based on {activeBuilding.name} in {activeLocation.name}
+                  <div className="text-[11px] text-gray-600">
+                    {activeBuilding.name} • {activeLocation.name}
+                  </div>
+                  <div className="text-[11px] text-gray-500 pt-1">
+                    <strong>Formula:</strong> {totalPlinthAreaSqft.toLocaleString('en-IN')} sq.ft × ₹{adjustedRateMinSqft.toLocaleString('en-IN')}–₹{adjustedRateMaxSqft.toLocaleString('en-IN')}/sq.ft
                   </div>
                 </div>
 
@@ -1183,7 +1153,7 @@ export default function Estimate() {
                   <span className="text-[11px] font-mono uppercase font-bold text-gray-500 block">
                     Floor-Wise Breakdown:
                   </span>
-                  <div className="border border-gray-100 rounded-xl overflow-hidden text-xs">
+                  <div className="border border-gray-100 rounded-xl overflow-x-auto text-xs">
                     <table className="w-full text-left">
                       <thead className="bg-[#FAF9F6] border-b border-gray-100 text-[10px] uppercase font-mono text-gray-500">
                         <tr>
@@ -1213,16 +1183,16 @@ export default function Estimate() {
                 </div>
 
                 {/* Indicative Duration Card */}
-                <div className="p-3.5 bg-[#FAF9F6] rounded-xl border border-[#DDDAD1]/70 flex items-center justify-between text-xs">
+                <div className="p-3.5 bg-[#FAF9F6] rounded-xl border border-[#DDDAD1]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-2">
-                    <FiCalendar className="text-[#07558F] text-base" />
+                    <FiCalendar className="text-[#07558F] text-base shrink-0" />
                     <div>
                       <div className="font-semibold text-gray-800">Estimated Duration</div>
                       <div className="text-[10px] text-gray-500">Structural &amp; turnkey handover</div>
                     </div>
                   </div>
                   <div className="font-mono font-bold text-[#07558F] text-sm">
-                    <span className="text-[11px] font-mono text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">Duration not available (Pending engineering sign-off)</span>
+                    <span className="inline-block text-[11px] font-mono text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">Duration not available (Pending engineering sign-off)</span>
                   </div>
                 </div>
 

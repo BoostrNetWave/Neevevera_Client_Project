@@ -8,22 +8,54 @@ const APP_STAT = ['received', 'reviewed', 'shortlisted', 'rejected'];
 
 const toSlug = (str) => str.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-const StringListEditor = ({ label, placeholder, items, onChange }) => {
+const StringListEditor = ({ label, placeholder, items, onChange, enableBulkSplit = false }) => {
+  const [bulkInput, setBulkInput] = useState('');
   const add    = () => onChange([...items, '']);
   const update = (i, v) => { const n = [...items]; n[i] = v; onChange(n); };
   const remove = (i)    => onChange(items.filter((_, idx) => idx !== i));
+  const addBulk = () => {
+    const parsed = bulkInput
+      .split(/[\n,;•]+/)
+      .map(s => s.replace(/^[-*\s]+/, '').trim())
+      .filter(Boolean);
+    if (parsed.length === 0) return;
+    const existing = new Set(items.map(s => s.toLowerCase()));
+    const next = [...items.filter(s => s.trim() !== ''), ...parsed.filter(s => !existing.has(s.toLowerCase()))];
+    onChange(next);
+    setBulkInput('');
+  };
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <label className="text-xs font-bold uppercase tracking-wider text-graphite font-display">{label}</label>
         <button type="button" onClick={add}
           className="text-[10px] font-bold uppercase tracking-wider text-brand-blue border border-brand-blue/30 px-2 py-1 rounded-sm hover:bg-brand-blue/5 transition-colors font-display flex items-center gap-1">
-          <span className="material-symbols-outlined text-[13px]">add</span> Add
+          <span className="material-symbols-outlined text-[13px]">add</span> Add Bullet
         </button>
       </div>
+      {enableBulkSplit && (
+        <div className="flex flex-col sm:flex-row gap-2 bg-surface-warm p-2.5 rounded-sm border border-border-neutral">
+          <input
+            type="text"
+            value={bulkInput}
+            onChange={(e) => setBulkInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addBulk(); } }}
+            placeholder="Quick add comma-separated skills (e.g. AutoCAD, RCC Design, Quantity Surveying)"
+            className="flex-1 px-2.5 py-1.5 text-xs bg-white border border-border-neutral rounded-sm text-graphite outline-none focus:border-brand-blue"
+          />
+          <button
+            type="button"
+            onClick={addBulk}
+            className="px-3 py-1.5 bg-brand-blue text-white text-[10px] font-bold uppercase tracking-wider rounded-sm hover:bg-brand-blue-hover shrink-0"
+          >
+            Add as Bullets
+          </button>
+        </div>
+      )}
       {items.length === 0 && <p className="text-xs text-soft-grey italic">None added yet.</p>}
       {items.map((val, i) => (
         <div key={i} className="flex items-center gap-2">
+          <span className="text-brand-blue font-bold text-sm leading-none select-none">•</span>
           <input value={val} onChange={e => update(i, e.target.value)}
             className="flex-1 px-3 py-2 text-sm bg-surface-white border border-border-neutral rounded-sm text-graphite outline-none focus:border-brand-blue transition-colors"
             placeholder={placeholder} />
@@ -223,10 +255,10 @@ const CareerEditor = ({ careerId, onBack, onSaved }) => {
                 <StringListEditor label="Requirements" placeholder="e.g. 5+ years experience in commercial builds" items={form.requirements} onChange={v => set('requirements', v)} />
               </div>
               <div className="border-t border-border-neutral pt-6">
-                <StringListEditor label="Required Skills (Weight: 70% in ATS Matcher)" placeholder="e.g. AutoCAD, RCC Design, STAAD Pro" items={form.requiredSkills || []} onChange={v => set('requiredSkills', v)} />
+                <StringListEditor enableBulkSplit label="Required Skills (Bullet Points)" placeholder="e.g. AutoCAD" items={form.requiredSkills || []} onChange={v => set('requiredSkills', v)} />
               </div>
               <div className="border-t border-border-neutral pt-6">
-                <StringListEditor label="Preferred Skills (Weight: 30% in ATS Matcher)" placeholder="e.g. Primavera P6, BIM, PEB Modelling" items={form.preferredSkills || []} onChange={v => set('preferredSkills', v)} />
+                <StringListEditor enableBulkSplit label="Preferred Skills (Bullet Points)" placeholder="e.g. Primavera P6" items={form.preferredSkills || []} onChange={v => set('preferredSkills', v)} />
               </div>
             </div>
           </section>
@@ -328,7 +360,7 @@ const ApplicationsView = ({ job, onBack }) => {
 
       {error && <div className="p-3 bg-red-50 text-red-700 text-sm rounded-sm border border-red-200">{error}</div>}
 
-      <div className="bg-white border border-border-neutral rounded-sm overflow-hidden">
+      <div className="bg-white border border-border-neutral rounded-sm overflow-x-auto">
         {loading ? (
           <div className="flex items-center justify-center h-32 text-soft-grey gap-2 text-sm">
             <span className="material-symbols-outlined animate-spin text-[20px]">progress_activity</span>Loading...
@@ -460,7 +492,7 @@ const CareersList = ({ onCreate, onEdit, onViewApps }) => {
 
       {error && <div className="p-3 bg-red-50 text-red-700 text-sm rounded-sm border border-red-200">{error}</div>}
 
-      <div className="bg-white border border-border-neutral rounded-sm overflow-hidden">
+      <div className="bg-white border border-border-neutral rounded-sm overflow-x-auto">
         {loading ? (
           <div className="flex items-center justify-center h-32 text-soft-grey gap-2 text-sm">
             <span className="material-symbols-outlined animate-spin text-[20px]">progress_activity</span>Loading...

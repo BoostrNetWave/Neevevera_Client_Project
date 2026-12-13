@@ -144,7 +144,7 @@ const AdminResearchers = () => {
 
       <div className="flex gap-4">
         {/* TABLE */}
-        <div className={`bg-white border border-border-neutral rounded-sm overflow-hidden flex-1 min-w-0`}>
+        <div className={`bg-white border border-border-neutral rounded-sm overflow-x-auto flex-1 min-w-0`}>
           {loading ? (
             <div className="flex items-center justify-center h-32 text-soft-grey gap-2 text-sm">
               <span className="material-symbols-outlined animate-spin text-[20px]">progress_activity</span> Loading...

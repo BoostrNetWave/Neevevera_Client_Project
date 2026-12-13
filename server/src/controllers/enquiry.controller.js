@@ -1,6 +1,29 @@
 import Enquiry from '../models/Enquiry.js';
 import { paginate } from '../utils/paginate.js';
 import { resolveReferralAttribution } from '../utils/referralAttribution.js';
+import { notifyEnquirySubmitted } from '../utils/emailNotifications.js';
+import { pickFields } from '../utils/sanitize.js';
+
+const PUBLIC_ENQUIRY_FIELDS = [
+  'type',
+  'name',
+  'email',
+  'phone',
+  'organization',
+  'pinCode',
+  'serviceCategory',
+  'service',
+  'module',
+  'projectScope',
+  'budgetRange',
+  'timeline',
+  'ndaRequested',
+  'estimateSnapshot',
+  'vendorCategory',
+  'vendorRegion',
+  'refCode',
+  'source',
+];
 
 // POST / — public, unauthenticated submission
 export const submitEnquiry = async (req, res) => {
@@ -15,15 +38,18 @@ export const submitEnquiry = async (req, res) => {
     email: req.body?.email,
   });
 
+  const publicFields = pickFields(req.body, PUBLIC_ENQUIRY_FIELDS);
+
   const payload = {
-    ...req.body,
+    ...publicFields,
     ...attribution,
-    service: req.body.service ? String(req.body.service).slice(0, 120).trim() : undefined,
-    module: req.body.module ? String(req.body.module).slice(0, 120).trim() : undefined,
+    service: publicFields.service ? String(publicFields.service).slice(0, 120).trim() : undefined,
+    module: publicFields.module ? String(publicFields.module).slice(0, 120).trim() : undefined,
     ipAddress: req.ip || req.connection?.remoteAddress,
     userAgent: req.headers['user-agent'],
   };
   const enquiry = await Enquiry.create(payload);
+  notifyEnquirySubmitted(enquiry);
   res.status(201).json({
     success: true,
     message: 'Enquiry submitted successfully. Our team will respond within 24 hours.',

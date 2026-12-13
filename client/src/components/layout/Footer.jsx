@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useFormSubmit } from '../../hooks/useFormSubmit'
 import { subscribeNewsletter } from '../../services/newsletter.api'
+import BrandLogo from './BrandLogo'
+import { COMPANY_INFO } from '../../utils/companyInfo'
 
 const Footer = () => {
   const { t } = useTranslation('common')
@@ -13,7 +15,7 @@ const Footer = () => {
   useEffect(() => {
     // Professional Developer Console Signature
     console.log(
-      `%c🏗️ NEEVEVERA DIGITAL INFRASTRUCTURE\n%cProduct & Architecture: Boostr Netwave Solutions\nLead Engineer: Ayan Azmi\nBuilt for Permanence | IS 456 & IS 800 Standard`,
+      `%c🏗️ NEEVEVARA DIGITAL INFRASTRUCTURE\n%cProduct & Architecture: Boostr Netwave Solutions\nLead Engineer: Ayan Azmi\nBuilt for Permanence | IS 456 & IS 800 Standard`,
       'color: #07558F; font-size: 12px; font-weight: 800; font-family: monospace;',
       'color: #6B6B67; font-size: 10px; font-family: monospace;'
     )
@@ -29,26 +31,36 @@ const Footer = () => {
 
   return (
     <footer className="w-full bg-surface-warm border-t border-border-neutral text-graphite">
-      <div className="max-w-7xl mx-auto px-6 lg:px-10 py-14">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-14">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 pb-10 border-b border-border-neutral">
           {/* Brand Info */}
           <div className="lg:col-span-4 space-y-4">
             <Link className="inline-block" to="/">
-              <img
-                alt="Neevevera Private Limited"
-                className="h-11 w-auto object-contain"
-                src="/neevevara-logo.png"
-              />
+              <BrandLogo variant="stacked" />
             </Link>
             <p className="text-xs text-soft-grey leading-relaxed">
               {t('footer.tagline')}
             </p>
             <div className="space-y-1 text-xs text-soft-grey">
               <div>
-                Email: <a className="text-brand-blue font-semibold hover:underline" href="mailto:info@neevevara.com">info@neevevara.com</a>
+                Email: <a className="text-brand-blue font-semibold hover:underline" href={`mailto:${COMPANY_INFO.email}`}>{COMPANY_INFO.email}</a>
               </div>
               <div>
-                Web: <a className="text-brand-blue font-semibold hover:underline" href="https://www.neevevara.com">www.neevevara.com</a>
+                Web: <a className="text-brand-blue font-semibold hover:underline" href={COMPANY_INFO.website}>{COMPANY_INFO.websiteLabel}</a>
+              </div>
+              <div className="pt-1.5 leading-relaxed">
+                <span className="font-semibold text-graphite uppercase text-[10px] tracking-wider block">{COMPANY_INFO.hq.title}</span>
+                {COMPANY_INFO.hq.fullAddress}
+                <span className="block text-graphite font-medium mt-0.5">Ph: {COMPANY_INFO.hq.phones.join(', ')}</span>
+                <span className="block text-soft-grey mt-0.5">Call Timings: {COMPANY_INFO.supportHours}</span>
+                <a
+                  href={COMPANY_INFO.hq.directionsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block text-[11px] font-semibold text-brand-blue hover:underline mt-0.5"
+                >
+                  Get Directions →
+                </a>
               </div>
             </div>
             <div className="pt-2 space-y-1">
@@ -78,6 +90,7 @@ const Footer = () => {
               <li><Link className="hover:text-brand-blue transition-colors" to="/vendors">{t('nav.vendors')}</Link></li>
               <li><Link className="hover:text-brand-blue transition-colors" to="/partners">Marketing Partners</Link></li>
               <li><Link className="hover:text-brand-blue transition-colors" to="/insights">{t('nav.insights')}</Link></li>
+              <li><Link className="hover:text-brand-blue transition-colors" to="/enquiry">Send an Enquiry</Link></li>
               <li><Link className="hover:text-brand-blue transition-colors" to="/contact">{t('nav.contact')}</Link></li>
             </ul>
             <div className="pt-2 border-t border-border-neutral">
@@ -105,21 +118,25 @@ const Footer = () => {
               {t('footer.regionalHubs')}
             </div>
             <div className="space-y-3 text-xs">
-              <div className="space-y-0.5">
-                <span className="font-semibold text-brand-blue uppercase">{t('footer.odishaHq')}</span>
-                <p className="text-soft-grey leading-tight">Sector 9, CDA Industrial Estate, Cuttack – 753014</p>
-                <p className="text-graphite font-medium">Ph: +91 8596911655</p>
-              </div>
-              <div className="space-y-0.5">
-                <span className="font-semibold text-brand-green uppercase">{t('footer.andamanCell')}</span>
-                <p className="text-soft-grey leading-tight">Haddo Maritime Corridor, Port Blair – 744102</p>
-                <p className="text-graphite font-medium">Ph: +91 8596911656</p>
-              </div>
-              <div className="space-y-0.5">
-                <span className="font-semibold text-brand-gold uppercase">{t('footer.kolkataCell')}</span>
-                <p className="text-soft-grey leading-tight">Sector V, Salt Lake City, Kolkata – 700091</p>
-                <p className="text-graphite font-medium">Ph: +91 33 2955 1040</p>
-              </div>
+              {COMPANY_INFO.branches.map((branch) => (
+                <div key={branch.id} className="space-y-0.5">
+                  <span className={`font-semibold uppercase ${
+                    branch.id === 'odisha' ? 'text-brand-blue' : branch.id === 'andaman' ? 'text-brand-green' : 'text-brand-gold'
+                  }`}>
+                    {t(branch.footerTitleKey)}
+                  </span>
+                  <p className="text-soft-grey leading-tight">{branch.fullAddress}</p>
+                  <p className="text-graphite font-medium">
+                    {branch.phones.map((p, idx) => (
+                      <span key={p.value}>
+                        {idx > 0 ? ' | ' : ''}
+                        {p.label === 'Mobile' ? 'Mob: ' : 'Ph: '}
+                        <a href={p.href} className="hover:text-brand-blue hover:underline">{p.value}</a>
+                      </span>
+                    ))}
+                  </p>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -159,9 +176,9 @@ const Footer = () => {
         </div>
 
         {/* Bottom Legal bar */}
-        <div className="pt-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-soft-grey">
-          <div>© Neevevera Private Limited. {t('footer.rights')}</div>
-          <div className="flex items-center gap-4 flex-wrap">
+        <div className="pt-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-soft-grey text-center md:text-left">
+          <div>© {COMPANY_INFO.name}. {t('footer.rights')}</div>
+          <div className="flex items-center justify-center md:justify-end gap-x-3 gap-y-1.5 flex-wrap">
             <span>{t('footer.standards')}</span>
             <span className="text-border-neutral">•</span>
             <button
@@ -183,7 +200,7 @@ const Footer = () => {
         </div>
       </div>
 
-      {/* ── Professional Credits Modal (Neevevera Brand Palette) ── */}
+      {/* ── Professional Credits Modal (Neevevara Brand Palette) ── */}
       {showCredits && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111822]/80 backdrop-blur-sm animate-fadeIn"
@@ -193,7 +210,7 @@ const Footer = () => {
             className="bg-[#111822] border border-[#232D3F] rounded-xl max-w-xs sm:max-w-sm w-full p-6 shadow-2xl relative text-white space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Header: Logo in Neevevera Blue + Version + Close */}
+            {/* Header: Logo in Neevevara Blue + Version + Close */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-lg bg-[#07558F] border border-[#0A6DB7] flex items-center justify-center font-bold text-white shadow-md text-sm font-display">
@@ -201,7 +218,7 @@ const Footer = () => {
                 </div>
                 <div>
                   <h3 className="font-display font-bold text-sm tracking-tight text-white leading-tight">
-                    Neevevera Portal
+                    Neevevara Portal
                   </h3>
                   <span className="text-[11px] font-mono text-[#94A3B8]">v2.4</span>
                 </div>

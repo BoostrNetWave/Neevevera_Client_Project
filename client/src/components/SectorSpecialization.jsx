@@ -121,7 +121,7 @@ export const SectorSpecialization = () => {
                 <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
               </Link>
               <Link
-                to="/contact"
+                to="/enquiry?topic=Project%20%2F%20Quote%20Request"
                 className="px-4 py-2 bg-[#07558F] text-white text-xs font-bold uppercase hover:bg-[#054373] transition-colors rounded-sm"
               >
                 Get Quote

@@ -210,18 +210,18 @@ const Research = () => {
   return (
     <>
       <Helmet>
-        <title>Research & Development | Neevevera Private Limited</title>
+        <title>Research & Development | Neevevara Private Limited</title>
         <meta
           name="description"
-          content="Neevevera R&D — collaborate with our civil engineering research division. Browse our approved researcher directory or register as a civil research scholar."
+          content="Neevevara R&D — collaborate with our civil engineering research division. Browse our approved researcher directory or register as a civil research scholar."
         />
       </Helmet>
 
       {/* HERO */}
-      <section className="bg-[#07558F] text-white py-16 px-6 lg:px-10">
+      <section className="bg-[#07558F] text-white py-12 sm:py-16 px-4 sm:px-6 lg:px-10">
         <div className="max-w-5xl mx-auto">
           <div className="text-[11px] font-bold uppercase tracking-widest text-white/50 mb-3 font-display">
-            Neevevera · Research & Development
+            Neevevara · Research & Development
           </div>
           <h1 className="font-display text-3xl md:text-4xl font-bold leading-tight mb-4">
             Applied Civil Engineering Research
@@ -249,7 +249,7 @@ const Research = () => {
       </section>
 
       {/* FOCUS AREAS */}
-      <section className="bg-surface-warm py-12 px-6 lg:px-10 border-b border-border-neutral">
+      <section className="bg-surface-warm py-10 sm:py-12 px-4 sm:px-6 lg:px-10 border-b border-border-neutral">
         <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6">
           {FOCUS_AREAS.map(fa => (
             <div key={fa.title} className="bg-white border border-border-neutral rounded-sm p-5 space-y-2">
@@ -262,8 +262,8 @@ const Research = () => {
       </section>
 
       {/* TABS */}
-      <section className="max-w-5xl mx-auto px-6 lg:px-10 py-10">
-        <div className="flex items-center gap-1 border-b border-border-neutral mb-8">
+      <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-10">
+        <div className="flex flex-wrap items-center gap-1 border-b border-border-neutral mb-8">
           {[
             { id: 'directory', label: 'Researcher Directory' },
             { id: 'apply', label: 'Apply to Collaborate' },
@@ -548,7 +548,7 @@ const Research = () => {
                       checked={form.isPublicListingConsented} onChange={handleChange} className="mt-0.5 accent-brand-blue" />
                     <span className="text-xs text-soft-grey leading-relaxed">
                       I consent to my name, institution, designation, research disciplines and summary being listed
-                      in Neevevera's public researcher directory after approval. Contact details will remain masked.
+                      in Neevevara's public researcher directory after approval. Contact details will remain masked.
                     </span>
                   </label>
                   <p className="text-[11px] text-soft-grey">
@@ -562,7 +562,7 @@ const Research = () => {
                   {status === 'loading' ? (
                     <><FiLoader className="animate-spin" size={16} /> Submitting...</>
                   ) : (
-                    <>Submit Research Application <FiChevronRight size={16} /></>
+                    <>Submit Application <FiChevronRight size={16} /></>
                   )}
                 </button>
               </form>

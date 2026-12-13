@@ -16,7 +16,7 @@ const blogSchema = new mongoose.Schema(
     content:        { type: String, required: true },
     excerpt:        String,
     coverImage:     String,
-    author:         { type: String, default: 'Neevevera Editorial' },
+    author:         { type: String, default: 'Neevevara Editorial' },
     tags:           [String],
     podcastUrl:     String,
     externalSource: String,

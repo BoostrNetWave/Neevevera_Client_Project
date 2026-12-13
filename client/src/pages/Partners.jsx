@@ -1,31 +1,37 @@
-import React, { useState, useEffect } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useSearchParams, useLocation, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import axios from 'axios';
 import {
   FiCheckCircle,
   FiAlertCircle,
   FiLoader,
-  FiUserCheck,
-  FiShare2,
-  FiAward,
   FiArrowRight,
   FiShield,
   FiInfo,
 } from 'react-icons/fi';
+import api from '../services/api';
 
-const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api');
+const PARTNER_TYPE_OPTIONS = [
+  { value: 'individual', label: 'Individual' },
+  { value: 'agency', label: 'Agency' },
+  { value: 'professional', label: 'Professional' },
+  { value: 'other', label: 'Other' },
+];
 
 export default function Partners() {
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const verifyToken = searchParams.get('token');
+  const isVerifyRoute = location.pathname.includes('/partners/verify') || Boolean(verifyToken);
 
-  // Verification state
+  // Email verification states
   const [verifying, setVerifying] = useState(Boolean(verifyToken));
   const [verifySuccess, setVerifySuccess] = useState(false);
-  const [verifyError, setVerifyError] = useState('');
+  const [verifyError, setVerifyError] = useState(
+    !verifyToken && isVerifyRoute ? 'Verification token is missing from the link.' : ''
+  );
 
-  // Form state
+  // Registration form states
   const [form, setForm] = useState({
     name: '',
     phone: '',
@@ -38,34 +44,38 @@ export default function Partners() {
 
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [featureDisabled, setFeatureDisabled] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Handle token verification if present in URL
   useEffect(() => {
     if (!verifyToken) return;
 
     let isMounted = true;
     const executeVerification = async () => {
       try {
-        const res = await axios.get(`${API_BASE}/partners/verify/${verifyToken.trim()}`);
-        if (isMounted) {
-          if (res.data?.success) {
-            setVerifySuccess(true);
-          } else {
-            setVerifyError(res.data?.error || 'Verification failed.');
-          }
+        const res = await api.get(`/partners/verify/${encodeURIComponent(verifyToken.trim())}`);
+        if (!isMounted) return;
+        if (res.data?.success) {
+          setVerifySuccess(true);
+          setVerifyError('');
+        } else {
+          setVerifyError(res.data?.error || 'Verification failed.');
         }
       } catch (err) {
-        if (isMounted) {
-          setVerifyError(err.response?.data?.error || 'Invalid or expired verification link.');
-        }
+        if (!isMounted) return;
+        setVerifyError(
+          err.response?.data?.error ||
+            'This verification link is invalid or has expired. Please register again or contact support.'
+        );
       } finally {
         if (isMounted) setVerifying(false);
       }
     };
 
     executeVerification();
-    return () => { isMounted = false; };
+    return () => {
+      isMounted = false;
+    };
   }, [verifyToken]);
 
   const handleChange = (e) => {
@@ -77,222 +87,263 @@ export default function Partners() {
     if (errorMsg) setErrorMsg('');
   };
 
+  const validateForm = () => {
+    if (!form.name.trim()) return 'Please enter your full name.';
+    const phoneDigits = form.phone.replace(/\D/g, '');
+    if (phoneDigits.length < 10) return 'Please enter a valid 10-digit phone number.';
+    if (!form.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      return 'Please enter a valid email address.';
+    }
+    if (!form.city.trim()) return 'Please enter your city.';
+    if (!/^[1-9][0-9]{5}$/.test(form.pin.trim())) {
+      return 'Please enter a valid 6-digit Indian PIN code.';
+    }
+    if (!form.agreementAccepted) {
+      return 'You must accept the Partner Terms to continue.';
+    }
+    return '';
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
 
-    if (!form.agreementAccepted) {
-      setErrorMsg('You must accept the Partner Terms and Agreement to continue.');
+    const validationError = validateForm();
+    if (validationError) {
+      setErrorMsg(validationError);
       return;
     }
 
     setLoading(true);
     try {
-      const res = await axios.post(`${API_BASE}/partners/register`, form);
+      const payload = {
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        email: form.email.trim().toLowerCase(),
+        city: form.city.trim(),
+        pin: form.pin.trim(),
+        partnerType: form.partnerType,
+        agreementAccepted: Boolean(form.agreementAccepted),
+      };
+
+      const res = await api.post('/partners/register', payload);
       if (res.data?.success) {
         setSubmitted(true);
       } else {
-        setErrorMsg(res.data?.error || 'Registration failed. Please check your inputs.');
+        setErrorMsg(res.data?.error || 'Registration failed. Please check your details.');
       }
     } catch (err) {
-      setErrorMsg(err.response?.data?.error || 'Registration could not be completed. Please try again.');
+      const code = err.response?.data?.code;
+      if (err.response?.status === 503 || code === 'PARTNERS_DISABLED') {
+        setFeatureDisabled(true);
+        setErrorMsg(err.response?.data?.error || 'Marketing partner registration is currently unavailable.');
+      } else {
+        setErrorMsg(
+          err.response?.data?.error ||
+            'Registration could not be completed. Please try again.'
+        );
+      }
     } finally {
       setLoading(false);
     }
   };
 
+  // Dedicated Email Verification View
+  if (isVerifyRoute) {
+    return (
+      <div className="w-full bg-[#FAF9F6] min-h-screen text-[#171717] py-16 px-4">
+        <Helmet>
+          <title>Verify Email | Neevevara Marketing Partners</title>
+        </Helmet>
+        <div className="max-w-lg mx-auto bg-white p-8 rounded-2xl border border-[#DDDAD1] shadow-xs text-center space-y-5">
+          {verifying ? (
+            <div className="py-6 space-y-3">
+              <FiLoader className="w-8 h-8 animate-spin text-[#07558F] mx-auto" />
+              <h1 className="font-display font-bold text-lg text-[#111822]">
+                Verifying Your Email...
+              </h1>
+              <p className="text-xs text-[#6B6B67]">Please wait while we confirm your partner application.</p>
+            </div>
+          ) : verifySuccess ? (
+            <div className="py-4 space-y-4">
+              <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto text-3xl">
+                <FiCheckCircle />
+              </div>
+              <h1 className="font-display font-bold text-2xl text-[#111822]">
+                Email Verified Successfully
+              </h1>
+              <p className="text-sm text-[#4B5563] leading-relaxed">
+                Thank you. Your email address has been verified and your marketing partner application is now under review by our team. Once approved, we will email your referral details.
+              </p>
+              <div className="pt-2 flex flex-wrap justify-center gap-3">
+                <Link
+                  to="/"
+                  className="px-6 py-2.5 bg-[#07558F] text-white rounded-xl text-xs font-bold uppercase tracking-wider"
+                >
+                  Return to Home
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="py-4 space-y-4">
+              <div className="w-14 h-14 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto text-3xl">
+                <FiAlertCircle />
+              </div>
+              <h1 className="font-display font-bold text-2xl text-[#111822]">
+                Verification Unsuccessful
+              </h1>
+              <p className="text-sm text-red-600 leading-relaxed">
+                {verifyError || 'This verification link is invalid or has expired.'}
+              </p>
+              <div className="pt-2 flex flex-wrap justify-center gap-3">
+                <Link
+                  to="/partners"
+                  className="px-5 py-2.5 bg-[#07558F] text-white rounded-xl text-xs font-bold uppercase tracking-wider"
+                >
+                  Go to Partner Registration
+                </Link>
+                <Link
+                  to="/enquiry"
+                  className="px-5 py-2.5 bg-white border border-[#DDDAD1] text-[#111822] rounded-xl text-xs font-bold uppercase tracking-wider"
+                >
+                  Contact Support
+                </Link>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full bg-[#FAF9F6] min-h-screen text-[#171717] pb-16">
       <Helmet>
-        <title>Marketing Partner Programme | Neevevera Private Limited</title>
+        <title>Become a Marketing Partner | Neevevara Private Limited</title>
         <meta
           name="description"
-          content="Register as a verified marketing partner with Neevevera. Introduce civil construction and structural clients and earn approved incentives."
+          content="Become a Marketing Partner with Neevevara Private Limited. Introduce prospective construction clients and track approved referrals."
         />
       </Helmet>
 
-      {/* ── Breadcrumb Bar ── */}
-      <div className="border-b border-[#DDDAD1]/70 bg-[#F2EFE9] py-3">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2 text-[#6B6B67]">
-            <Link to="/" className="text-[#07558F] hover:underline font-semibold">Home</Link>
-            <span>/</span>
-            <span className="text-[#111822] font-semibold">Marketing Partners</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-mono text-[#07558F] bg-[#07558F]/10 px-2.5 py-0.5 rounded-full font-bold">
-              VERIFIED REFERRAL PROGRAMME
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* ── Hero Banner ── */}
-      <section className="pt-10 pb-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-b border-[#E3E2DA]">
-        <div className="max-w-3xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#07558F]/10 text-[#07558F] rounded-full text-[11px] font-bold font-mono uppercase tracking-wider mb-3">
+      {/* Hero Banner */}
+      <section className="bg-white pt-10 pb-10 px-4 sm:px-6 lg:px-8 border-b border-[#E3E2DA]">
+        <div className="max-w-6xl mx-auto">
+          <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#07558F]/10 text-[#07558F] rounded-full text-[11px] font-bold uppercase tracking-wider mb-3">
             <FiShield className="text-[13px]" />
-            <span>INSTITUTIONAL REFERRAL PARTNERSHIP</span>
+            <span>Marketing Partner Programme</span>
           </div>
-          <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#111822] tracking-tight">
-            Neevevera Marketing Partner Programme
+          <h1 className="font-display text-2xl sm:text-4xl font-extrabold text-[#111822] tracking-tight">
+            Become a Marketing Partner
           </h1>
-          <p className="text-sm sm:text-base text-[#4B5563] mt-3 leading-relaxed">
-            Collaborate with Neevevera as an authorized marketing partner. Introduce institutional, industrial, and residential construction projects to our engineering directorate and receive verified incentives upon contract execution.
+          <p className="text-sm sm:text-base text-[#4B5563] mt-2.5 max-w-2xl leading-relaxed">
+            Partner with Neevevara Private Limited to introduce institutional, commercial, or residential construction enquiries and receive verified referral attribution upon approval.
           </p>
         </div>
       </section>
 
-      {/* ── Main Container ── */}
-      <section className="pt-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-
-          {/* Left Column: 3-Step Walkthrough & Terms (5 Cols) */}
-          <div className="lg:col-span-5 space-y-6">
-            
-            <div className="bg-white p-6 rounded-2xl border border-[#DDDAD1]/80 shadow-xs space-y-6">
-              <h2 className="font-display text-base font-bold text-[#111822] uppercase tracking-wide">
-                How The Programme Works
+      {/* Main Content */}
+      <section className="pt-10 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Left Column */}
+          <div className="lg:col-span-5 space-y-5">
+            <div className="bg-white p-6 rounded-2xl border border-[#DDDAD1]/80 shadow-xs space-y-5">
+              <h2 className="font-display text-base font-bold text-[#111822]">
+                How It Works
               </h2>
 
-              <div className="space-y-5">
-                {/* Step 1 */}
-                <div className="flex items-start gap-3.5">
-                  <div className="w-8 h-8 rounded-xl bg-[#07558F]/10 text-[#07558F] flex items-center justify-center font-mono font-bold text-sm shrink-0 mt-0.5">
+              <div className="space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-7 h-7 rounded-lg bg-[#07558F]/10 text-[#07558F] flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
                     1
                   </div>
                   <div>
-                    <h3 className="font-display font-bold text-sm text-[#111822]">
-                      Register &amp; Verify Email
-                    </h3>
-                    <p className="text-xs text-[#4B5563] mt-1 leading-relaxed">
-                      Submit your contact details and select your partner classification. Confirm your email address to submit your profile for directorate review.
+                    <h3 className="font-semibold text-sm text-[#111822]">Register &amp; Verify Email</h3>
+                    <p className="text-xs text-[#4B5563] mt-0.5 leading-relaxed">
+                      Submit your details and confirm your email address using the verification link we send you.
                     </p>
                   </div>
                 </div>
 
-                {/* Step 2 */}
-                <div className="flex items-start gap-3.5">
-                  <div className="w-8 h-8 rounded-xl bg-[#07558F]/10 text-[#07558F] flex items-center justify-center font-mono font-bold text-sm shrink-0 mt-0.5">
+                <div className="flex items-start gap-3">
+                  <div className="w-7 h-7 rounded-lg bg-[#07558F]/10 text-[#07558F] flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
                     2
                   </div>
                   <div>
-                    <h3 className="font-display font-bold text-sm text-[#111822]">
-                      Receive Referral Code &amp; Share
-                    </h3>
-                    <p className="text-xs text-[#4B5563] mt-1 leading-relaxed">
-                      Upon admin approval, you receive a unique high-entropy referral code (e.g. <span className="font-mono text-[#07558F] font-semibold">NV-XXXXXXXX</span>) and a 60-day shareable attribution link.
+                    <h3 className="font-semibold text-sm text-[#111822]">Admin Review &amp; Referral Code</h3>
+                    <p className="text-xs text-[#4B5563] mt-0.5 leading-relaxed">
+                      Once approved by our team, you will receive your unique referral code and shareable link.
                     </p>
                   </div>
                 </div>
 
-                {/* Step 3 */}
-                <div className="flex items-start gap-3.5">
-                  <div className="w-8 h-8 rounded-xl bg-[#07558F]/10 text-[#07558F] flex items-center justify-center font-mono font-bold text-sm shrink-0 mt-0.5">
+                <div className="flex items-start gap-3">
+                  <div className="w-7 h-7 rounded-lg bg-[#07558F]/10 text-[#07558F] flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
                     3
                   </div>
                   <div>
-                    <h3 className="font-display font-bold text-sm text-[#111822]">
-                      Earn Approved Incentives
-                    </h3>
-                    <p className="text-xs text-[#4B5563] mt-1 leading-relaxed">
-                      When your referred client executes an approved construction contract, the referral is verified by admin and recorded in the financial ledger.
+                    <h3 className="font-semibold text-sm text-[#111822]">Introduce Clients</h3>
+                    <p className="text-xs text-[#4B5563] mt-0.5 leading-relaxed">
+                      Referred client enquiries are tracked with your partner code and reviewed upon project conversion.
                     </p>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Statutory Transparency Box */}
-            <div className="bg-[#FAF9F6] p-5 rounded-2xl border border-[#DDDAD1]/80 text-xs text-[#4B5563] space-y-2">
-              <div className="flex items-center gap-1.5 font-bold text-[#07558F] font-display uppercase tracking-wider text-[11px]">
+            <div className="bg-white p-5 rounded-2xl border border-[#DDDAD1]/80 text-xs text-[#4B5563] space-y-2">
+              <div className="flex items-center gap-1.5 font-bold text-[#07558F]">
                 <FiInfo className="text-sm shrink-0" />
-                <span>Single-Level Compliance Standard</span>
+                <span>Partner Terms Notice</span>
               </div>
               <p className="leading-relaxed">
-                Neevevera’s referral programme is strictly single-level and performance-based. There are zero joining fees, downline recruitments, or speculative earning schemes. Payouts are reconciled manually and disbursed directly upon verified project milestone achievements.
+                This programme has no joining fees. Incentives are reviewed and verified directly against approved client contracts.
               </p>
-              <div className="pt-2">
-                <Link
-                  to="/partner-terms"
-                  className="text-xs font-semibold text-[#07558F] hover:underline flex items-center gap-1"
-                >
-                  <span>Review Complete Partner Terms &amp; Conditions</span>
-                  <FiArrowRight className="text-[11px]" />
-                </Link>
-              </div>
+              <Link
+                to="/partner-terms"
+                className="text-xs font-semibold text-[#07558F] hover:underline inline-flex items-center gap-1 pt-1"
+              >
+                <span>Read Partner Terms &amp; Conditions</span>
+                <FiArrowRight className="text-[11px]" />
+              </Link>
             </div>
-
           </div>
 
-          {/* Right Column: Registration Form / Verification State (7 Cols) */}
+          {/* Right Column: Registration Form */}
           <div className="lg:col-span-7">
-            
-            {/* If verifying token */}
-            {verifyToken && (
-              <div className="bg-white p-8 rounded-2xl border border-[#DDDAD1]/80 shadow-xs text-center space-y-4 mb-6">
-                {verifying ? (
-                  <div className="py-6 space-y-3">
-                    <FiLoader className="w-8 h-8 animate-spin text-[#07558F] mx-auto" />
-                    <h3 className="font-display font-bold text-base text-[#111822]">
-                      Verifying Partner Token...
-                    </h3>
-                  </div>
-                ) : verifySuccess ? (
-                  <div className="py-6 space-y-3">
-                    <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto text-2xl">
-                      <FiCheckCircle />
-                    </div>
-                    <h3 className="font-display font-bold text-lg text-[#111822]">
-                      Email Address Verified
-                    </h3>
-                    <p className="text-xs text-[#4B5563] max-w-md mx-auto leading-relaxed">
-                      Thank you. Your marketing partner application has been validated and queued for review by the Neevevera Directorate. You will receive your unique referral code upon approval.
-                    </p>
-                    <Link
-                      to="/"
-                      className="inline-block mt-3 px-5 py-2.5 bg-[#07558F] text-white rounded-xl text-xs font-bold uppercase tracking-wider font-display shadow-xs"
-                    >
-                      Return to Home
-                    </Link>
-                  </div>
-                ) : (
-                  <div className="py-6 space-y-3">
-                    <div className="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto text-2xl">
-                      <FiAlertCircle />
-                    </div>
-                    <h3 className="font-display font-bold text-lg text-[#111822]">
-                      Verification Unsuccessful
-                    </h3>
-                    <p className="text-xs text-red-600 max-w-md mx-auto">
-                      {verifyError || 'This verification link is invalid or has expired.'}
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Registration Form Card */}
-            <div className="bg-white p-6 sm:p-8 rounded-2xl border border-[#DDDAD1]/80 shadow-xs space-y-6">
+            <div className="bg-white p-6 sm:p-8 rounded-2xl border border-[#DDDAD1]/80 shadow-xs space-y-5">
               <div>
-                <h2 className="font-display text-xl font-bold text-[#111822] tracking-tight">
+                <h2 className="font-display text-xl font-bold text-[#111822]">
                   Partner Registration Form
                 </h2>
                 <p className="text-xs text-[#4B5563] mt-1">
-                  Complete all required fields below to register.
+                  Fill in your details below to apply as a Marketing Partner.
                 </p>
               </div>
 
-              {submitted ? (
+              {featureDisabled ? (
+                <div className="p-6 bg-amber-50 border border-amber-200 rounded-xl space-y-2 text-sm text-amber-900">
+                  <div className="font-bold flex items-center gap-2">
+                    <FiAlertCircle />
+                    <span>Registration Currently Unavailable</span>
+                  </div>
+                  <p className="text-xs leading-relaxed">
+                    {errorMsg || 'Marketing partner registration is currently offline. Please check back later or contact our team.'}
+                  </p>
+                  <Link to="/enquiry" className="inline-block text-xs font-semibold text-[#07558F] hover:underline pt-1">
+                    Send General Enquiry →
+                  </Link>
+                </div>
+              ) : submitted ? (
                 <div className="p-8 text-center space-y-3 bg-[#FAF9F6] rounded-xl border border-[#DDDAD1]/60">
                   <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto text-2xl">
                     <FiCheckCircle />
                   </div>
-                  <h3 className="font-display font-bold text-base text-[#111822] uppercase tracking-wide">
-                    Application Submitted
+                  <h3 className="font-display font-bold text-lg text-[#111822]">
+                    Check Your Email to Verify
                   </h3>
-                  <p className="text-xs text-[#4B5563] leading-relaxed max-w-md mx-auto">
-                    We have dispatched a verification email to <strong className="text-[#111822]">{form.email}</strong>. Please click the link inside within 24 hours to verify your application.
+                  <p className="text-sm text-[#4B5563] leading-relaxed max-w-md mx-auto">
+                    We have sent a verification link to <strong className="text-[#111822]">{form.email}</strong>. Please click that link within 24 hours to verify your email and send your application for admin review.
                   </p>
                   <button
                     type="button"
@@ -314,57 +365,57 @@ export default function Partners() {
                   </button>
                 </div>
               ) : (
-                <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+                <form onSubmit={handleSubmit} noValidate className="space-y-4 text-xs">
                   {errorMsg && (
-                    <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 flex items-center gap-2">
-                      <FiAlertCircle className="shrink-0 text-sm" />
+                    <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 flex items-start gap-2">
+                      <FiAlertCircle className="shrink-0 text-sm mt-0.5" />
                       <span>{errorMsg}</span>
                     </div>
                   )}
 
                   <div>
                     <label className="block font-semibold text-[#111822] mb-1">
-                      Full Legal Name *
+                      Full Name <span className="text-red-600">*</span>
                     </label>
                     <input
                       type="text"
                       name="name"
                       required
-                      placeholder="e.g. Bijayananda Rout"
+                      placeholder="Enter your full name"
                       value={form.name}
                       onChange={handleChange}
-                      className="w-full px-3.5 py-2.5 border border-[#DDDAD1] rounded-xl bg-[#FAF9F6] focus:outline-none focus:border-[#07558F] text-xs font-medium"
+                      className="w-full px-3.5 py-2.5 border border-[#DDDAD1] rounded-xl bg-[#FAF9F6] focus:outline-none focus:border-[#07558F] text-sm"
                     />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
                       <label className="block font-semibold text-[#111822] mb-1">
-                        Mobile Number *
+                        Phone Number <span className="text-red-600">*</span>
                       </label>
                       <input
                         type="tel"
                         name="phone"
                         required
-                        placeholder="10-digit mobile"
+                        placeholder="Enter 10-digit phone number"
                         value={form.phone}
                         onChange={handleChange}
-                        className="w-full px-3.5 py-2.5 border border-[#DDDAD1] rounded-xl bg-[#FAF9F6] focus:outline-none focus:border-[#07558F] text-xs font-medium font-mono"
+                        className="w-full px-3.5 py-2.5 border border-[#DDDAD1] rounded-xl bg-[#FAF9F6] focus:outline-none focus:border-[#07558F] text-sm"
                       />
                     </div>
 
                     <div>
                       <label className="block font-semibold text-[#111822] mb-1">
-                        Corporate / Primary Email *
+                        Email Address <span className="text-red-600">*</span>
                       </label>
                       <input
                         type="email"
                         name="email"
                         required
-                        placeholder="name@example.com"
+                        placeholder="Enter your email address"
                         value={form.email}
                         onChange={handleChange}
-                        className="w-full px-3.5 py-2.5 border border-[#DDDAD1] rounded-xl bg-[#FAF9F6] focus:outline-none focus:border-[#07558F] text-xs font-medium"
+                        className="w-full px-3.5 py-2.5 border border-[#DDDAD1] rounded-xl bg-[#FAF9F6] focus:outline-none focus:border-[#07558F] text-sm"
                       />
                     </div>
                   </div>
@@ -372,54 +423,60 @@ export default function Partners() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
                       <label className="block font-semibold text-[#111822] mb-1">
-                        City / Base Region *
+                        City <span className="text-red-600">*</span>
                       </label>
                       <input
                         type="text"
                         name="city"
                         required
-                        placeholder="e.g. Bhubaneswar / Cuttack"
+                        placeholder="Enter your city"
                         value={form.city}
                         onChange={handleChange}
-                        className="w-full px-3.5 py-2.5 border border-[#DDDAD1] rounded-xl bg-[#FAF9F6] focus:outline-none focus:border-[#07558F] text-xs font-medium"
+                        className="w-full px-3.5 py-2.5 border border-[#DDDAD1] rounded-xl bg-[#FAF9F6] focus:outline-none focus:border-[#07558F] text-sm"
                       />
                     </div>
 
                     <div>
                       <label className="block font-semibold text-[#111822] mb-1">
-                        Postal PIN Code *
+                        PIN Code <span className="text-red-600">*</span>
                       </label>
                       <input
                         type="text"
                         name="pin"
                         required
+                        inputMode="numeric"
                         maxLength={6}
-                        placeholder="6-digit PIN (e.g. 751024)"
+                        placeholder="6-digit PIN code"
                         value={form.pin}
-                        onChange={handleChange}
-                        className="w-full px-3.5 py-2.5 border border-[#DDDAD1] rounded-xl bg-[#FAF9F6] focus:outline-none focus:border-[#07558F] text-xs font-medium font-mono"
+                        onChange={(e) => {
+                          const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
+                          setForm((prev) => ({ ...prev, pin: digits }));
+                          if (errorMsg) setErrorMsg('');
+                        }}
+                        className="w-full px-3.5 py-2.5 border border-[#DDDAD1] rounded-xl bg-[#FAF9F6] focus:outline-none focus:border-[#07558F] text-sm"
                       />
                     </div>
                   </div>
 
                   <div>
                     <label className="block font-semibold text-[#111822] mb-1">
-                      Partner Classification *
+                      Partner Type
                     </label>
                     <select
                       name="partnerType"
                       value={form.partnerType}
                       onChange={handleChange}
-                      className="w-full px-3.5 py-2.5 border border-[#DDDAD1] rounded-xl bg-[#FAF9F6] focus:outline-none focus:border-[#07558F] text-xs font-medium"
+                      className="w-full px-3.5 py-2.5 border border-[#DDDAD1] rounded-xl bg-[#FAF9F6] focus:outline-none focus:border-[#07558F] text-sm"
                     >
-                      <option value="individual">Individual Business Associate</option>
-                      <option value="professional">Architect / Civil Engineer / Consultant</option>
-                      <option value="agency">Real Estate / Commercial Agency</option>
-                      <option value="other">Institutional / Other Enterprise</option>
+                      {PARTNER_TYPE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
-                  <div className="pt-2">
+                  <div className="pt-1">
                     <label className="flex items-start gap-2.5 cursor-pointer text-xs text-[#4B5563]">
                       <input
                         type="checkbox"
@@ -429,36 +486,37 @@ export default function Partners() {
                         className="mt-0.5 rounded text-[#07558F] focus:ring-[#07558F] cursor-pointer"
                       />
                       <span>
-                        I accept the <Link to="/partner-terms" target="_blank" className="text-[#07558F] font-semibold underline">Neevevera Marketing Partner Agreement</Link> and agree to conduct referrals ethically without unauthorized claims.
+                        I accept the{' '}
+                        <Link to="/partner-terms" target="_blank" className="text-[#07558F] font-semibold underline">
+                          Partner Terms &amp; Agreement
+                        </Link>
+                        . <span className="text-red-600">*</span>
                       </span>
                     </label>
                   </div>
 
-                  <div className="pt-3">
+                  <div className="pt-2">
                     <button
                       type="submit"
                       disabled={loading}
-                      className="w-full py-3 bg-[#07558F] text-white hover:bg-[#054370] rounded-xl font-display font-bold uppercase tracking-wider text-xs transition-all shadow-xs disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full py-3 bg-[#07558F] text-white hover:bg-[#054370] rounded-xl font-display font-bold text-sm transition-all shadow-xs disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {loading ? (
                         <>
                           <FiLoader className="animate-spin" />
-                          <span>Submitting Registration...</span>
+                          <span>Submitting...</span>
                         </>
                       ) : (
-                        <span>Submit Partner Application →</span>
+                        <span>Submit Registration</span>
                       )}
                     </button>
                   </div>
                 </form>
               )}
             </div>
-
           </div>
-
         </div>
       </section>
     </div>
   );
 }
-

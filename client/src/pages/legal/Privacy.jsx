@@ -1,15 +1,16 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
+import { COMPANY_INFO } from '../../utils/companyInfo';
 
 export default function Privacy() {
   return (
     <>
       <Helmet>
-        <title>Privacy Policy &amp; Data Protection | Neevevera Private Limited</title>
+        <title>Privacy Policy &amp; Data Protection | Neevevara Private Limited</title>
         <meta
           name="description"
-          content="Learn how Neevevera Private Limited collects, safeguards, and masks personal and corporate information under Indian data protection standards."
+          content="Learn how Neevevara Private Limited collects, safeguards, and masks personal and corporate information under Indian data protection standards."
         />
       </Helmet>
 
@@ -29,7 +30,7 @@ export default function Privacy() {
               <strong className="font-bold block uppercase tracking-wider text-[11px] text-amber-800 mb-0.5">
                 [Draft for Legal &amp; Management Review]
               </strong>
-              This Privacy Policy details the data protection practices adopted across Neevevera Private Limited&rsquo;s digital systems. Our operational standards are structured to align progressively with the principles of the Digital Personal Data Protection (DPDP) Act, 2023 and the phased transition timeline established under the notified DPDP Rules. This draft is under active corporate counsel review.
+              This Privacy Policy details the data protection practices adopted across Neevevara Private Limited&rsquo;s digital systems. Our operational standards are structured to align progressively with the principles of the Digital Personal Data Protection (DPDP) Act, 2023 and the phased transition timeline established under the notified DPDP Rules. This draft is under active corporate counsel review.
             </div>
           </div>
 
@@ -39,7 +40,7 @@ export default function Privacy() {
               Privacy Policy &amp; Information Protection
             </h1>
             <p className="mt-2 text-sm text-soft-grey">
-              Effective Version: <strong>v1.0 (Draft)</strong> &bull; Last Revised: October 2026 &bull; Data Protection Office: Cuttack, Odisha
+              Effective Version: <strong>v1.0 (Draft)</strong> &bull; Last Revised: October 2026 &bull; Data Protection Office: Bhubaneswar, Odisha
             </p>
           </div>
 
@@ -53,7 +54,7 @@ export default function Privacy() {
                 Our Commitment to Privacy
               </h2>
               <p>
-                <strong>Neevevera Private Limited</strong> respects your right to privacy. We collect only the minimum necessary information required to deliver civil engineering consultations, conduct site feasibility visits, process vendor registrations, and evaluate employment applications.
+                <strong>Neevevara Private Limited</strong> respects your right to privacy. We collect only the minimum necessary information required to deliver civil engineering consultations, conduct site feasibility visits, process vendor registrations, and evaluate employment applications.
               </p>
               <p>
                 We do <strong>not</strong> sell, lease, or monetize customer or contractor personal data to third-party marketing brokers or ad networks.
@@ -112,7 +113,7 @@ export default function Privacy() {
                 Server-Side Telephone Number Masking
               </h2>
               <p>
-                To protect our clients and contractors against automated web scraping, identity harvesting, and spam solicitation, Neevevera enforces <strong>server-side telephone masking</strong> on public API endpoints:
+                To protect our clients and contractors against automated web scraping, identity harvesting, and spam solicitation, Neevevara enforces <strong>server-side telephone masking</strong> on public API endpoints:
               </p>
               <ul className="list-disc pl-5 space-y-1.5 text-soft-grey">
                 <li>
@@ -137,7 +138,7 @@ export default function Privacy() {
                 All electronic transactions for site inspection booking tokens are processed directly through <strong>Razorpay Software Private Limited</strong>. Razorpay maintains PCI-DSS v4.0 Level 1 Service Provider compliance for its secure payment gateway platform.
               </p>
               <p>
-                Neevevera Private Limited does <strong>never</strong> collect, handle, or store full credit/debit card numbers, CVVs, or net banking credentials on our servers, and does not claim independent entity-level PCI-DSS certification. We store only authorized payment identifiers (Razorpay Order ID, Payment ID) for transaction accounting and booking confirmation.
+                Neevevara Private Limited does <strong>never</strong> collect, handle, or store full credit/debit card numbers, CVVs, or net banking credentials on our servers, and does not claim independent entity-level PCI-DSS certification. We store only authorized payment identifiers (Razorpay Order ID, Payment ID) for transaction accounting and booking confirmation.
               </p>
             </section>
 
@@ -170,9 +171,9 @@ export default function Privacy() {
                 To exercise these rights, please write to our Data Privacy Officer at:
               </p>
               <div className="p-4 rounded-xl bg-surface-warm border border-border-neutral text-xs text-graphite space-y-1">
-                <p><strong>Neevevera Private Limited — Data Privacy Desk</strong></p>
+                <p><strong>Neevevara Private Limited — Data Privacy Desk</strong></p>
                 <p>Email: <a href="mailto:info@neevevara.com" className="text-brand-blue hover:underline">info@neevevara.com</a> / <a href="mailto:contact@neevevara.com" className="text-brand-blue hover:underline">contact@neevevara.com</a> &bull; Desk: <a href="mailto:privacy@neevevara.com" className="text-brand-blue hover:underline">privacy@neevevara.com</a></p>
-                <p>Office: Sector 9, CDA Industrial Estate, Cuttack, Odisha – 753014, India</p>
+                <p>Office: {COMPANY_INFO.hq.fullAddress}, India</p>
               </div>
             </section>
 

@@ -1,36 +1,107 @@
 import mongoose from 'mongoose';
+import bcrypt from 'bcrypt';
 
-/**
- * Vendor / Subcontractor model — Phase 3 scope.
- * Present here so Vendors.jsx form submissions are persisted
- * (not silently dropped) while the PIN-code tie-up model
- * is finalized with the client.
- */
+const vendorDisciplineEntrySchema = new mongoose.Schema(
+  {
+    disciplineId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'VendorDiscipline',
+      required: true,
+    },
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    status: {
+      type: String,
+      enum: ['pending-review', 'approved', 'rejected', 'disabled'],
+      default: 'pending-review',
+    },
+    requestedAt: { type: Date, default: Date.now },
+    reviewedAt: Date,
+    reviewedBy: String,
+    note: { type: String, trim: true, default: '' },
+  },
+  { _id: false }
+);
+
+const editHistoryEntrySchema = new mongoose.Schema(
+  {
+    action: { type: String, required: true, trim: true },
+    fieldsChanged: { type: [String], default: [] },
+    summary: { type: String, trim: true, default: '' },
+    actorType: {
+      type: String,
+      enum: ['vendor', 'admin', 'system'],
+      default: 'system',
+    },
+    actorName: { type: String, trim: true, default: '' },
+    note: { type: String, trim: true, default: '' },
+    timestamp: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
+export const VENDOR_TYPES = [
+  'Contractor',
+  'Material Supplier',
+  'Skilled Worker',
+  'Engineer / Consultant',
+  'Company / Firm',
+  'Other',
+];
+
 const vendorSchema = new mongoose.Schema(
   {
-    // ── Applicant Type (Corporate Vendor vs. Freelancer / Civil Consultant) ──
+    // ── Account type & authentication ──────────────────────────
     applicantType: {
       type: String,
       enum: ['company', 'freelancer'],
       default: 'company',
       index: true,
     },
-    // ── Freelancer Specific Details ────────────────────────────
+    vendorType: {
+      type: String,
+      enum: VENDOR_TYPES,
+      default: 'Contractor',
+      index: true,
+    },
+    passwordHash: {
+      type: String,
+      select: false,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
+
+    // ── Freelancer / specialist compatibility fields ───────────
     specialization: { type: String, trim: true },
     experienceYears: { type: Number, min: 0 },
     qualification: { type: String, trim: true },
     dailyRate: { type: Number, min: 0 },
 
-    // ── Contact ────────────────────────────────────────────────
-    companyName:  { type: String, required: true, trim: true },
-    contactPerson:{ type: String, required: true, trim: true },
-    email:        { type: String, required: true, trim: true, lowercase: true },
-    phone:        { type: String, required: true },
-    pinCode:      { type: String, required: true },
-    city:         { type: String, required: true },
-    state:        { type: String, required: true },
+    // ── Basic Information ──────────────────────────────────────
+    companyName: { type: String, trim: true, default: '' },
+    contactPerson: { type: String, required: true, trim: true },
+    email: { type: String, required: true, trim: true, lowercase: true },
+    phone: { type: String, required: true, trim: true },
 
-    // ── Trade classification ────────────────────────────────────
+    // ── Address Details ────────────────────────────────────────
+    addressLine: { type: String, trim: true, default: '' },
+    city: { type: String, required: true, trim: true },
+    state: { type: String, required: true, trim: true },
+    pinCode: { type: String, required: true, trim: true },
+    country: { type: String, trim: true, default: 'India' },
+
+    // ── Multiple Services / Disciplines Offered ────────────────
+    disciplines: {
+      type: [vendorDisciplineEntrySchema],
+      default: [],
+    },
+
+    // Legacy single tradeCategory preserved for backward API compatibility
     tradeCategory: {
       type: String,
       enum: [
@@ -48,9 +119,9 @@ const vendorSchema = new mongoose.Schema(
         'transport-logistics',
         'other',
       ],
-      required: true,
+      default: 'other',
     },
-    tradeSubCategory: String, // free-text detail
+    tradeSubCategory: String,
 
     // ── Operational reach ──────────────────────────────────────
     regionsServed: {
@@ -59,40 +130,81 @@ const vendorSchema = new mongoose.Schema(
       default: [],
     },
 
-    // ── Registration / compliance ──────────────────────────────
-    gstNumber:     String,
-    panNumber:     String,
-    esicRegistered:{ type: Boolean, default: false },
-    pfRegistered:  { type: Boolean, default: false },
-    isoTurnover:   String, // annual turnover range selected by vendor
+    // ── Identity Details (Aadhaar protected via select: false) ─
+    aadhaarNumber: {
+      type: String,
+      select: false,
+    },
+    aadhaarLast4: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    panNumber: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: '',
+    },
+    gstNumber: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: '',
+    },
+    esicRegistered: { type: Boolean, default: false },
+    pfRegistered: { type: Boolean, default: false },
+    isoTurnover: String,
+
+    // ── Nominee Details (configurable via VendorPortalSetting) ─
+    nomineeName: { type: String, trim: true, default: '' },
+    nomineeRelationship: { type: String, trim: true, default: '' },
 
     // ── Capacity indicators ────────────────────────────────────
-    workforceSize:   String, // e.g. '10–50', '50–200', '200+'
-    machineryOwned:  { type: Boolean, default: false },
-    previousProjects:{ type: String, maxlength: 1000 },
-    portfolioUrl:    String,
-    resumeUrl:       String, // uploaded capability statement (Cloudinary/S3)
+    workforceSize: String,
+    machineryOwned: { type: Boolean, default: false },
+    previousProjects: { type: String, maxlength: 1000 },
+    portfolioUrl: String,
+    resumeUrl: String,
+    message: { type: String, maxlength: 2000 },
 
-    // ── Message / RFQ context ──────────────────────────────────
-    message:{ type: String, maxlength: 2000 },
-
-    // ── Internal admin workflow ────────────────────────────────
+    // ── Admin Approval & Edit Workflow ─────────────────────────
     status: {
       type: String,
-      enum: ['pending-review', 'approved', 'rejected', 'on-hold'],
+      enum: [
+        'pending-review',
+        'approved',
+        'rejected',
+        'changes-requested',
+        'changes-pending-approval',
+        'on-hold',
+      ],
       default: 'pending-review',
+      index: true,
     },
-    adminNotes: String,
-    reviewedBy:  String,
-    reviewedAt:  Date,
+    adminNotes: { type: String, trim: true, default: '' },
+    reviewedBy: { type: String, trim: true, default: '' },
+    reviewedAt: Date,
+
+    // Unapproved profile edits held separately until Admin approves
+    pendingChanges: {
+      fields: { type: mongoose.Schema.Types.Mixed, default: null },
+      submittedAt: Date,
+      note: { type: String, trim: true, default: '' },
+    },
+
+    editHistory: {
+      type: [editHistoryEntrySchema],
+      default: [],
+    },
 
     source: { type: String, default: 'website-vendor-portal' },
   },
   { timestamps: true }
 );
 
-// Index for fast admin-panel queries
-vendorSchema.index({ status: 1, tradeCategory: 1 });
+vendorSchema.index({ status: 1, vendorType: 1 });
+vendorSchema.index({ 'disciplines.disciplineId': 1 });
 vendorSchema.index({ email: 1 }, { unique: true });
 
 vendorSchema.pre('validate', function () {
@@ -100,5 +212,10 @@ vendorSchema.pre('validate', function () {
     this.companyName = (this.contactPerson || 'Independent Consultant') + ' (Freelancer)';
   }
 });
+
+vendorSchema.methods.comparePassword = async function (candidatePassword) {
+  if (!this.passwordHash) return false;
+  return bcrypt.compare(candidatePassword, this.passwordHash);
+};
 
 export default mongoose.model('Vendor', vendorSchema);

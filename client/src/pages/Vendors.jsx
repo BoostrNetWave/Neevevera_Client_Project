@@ -1,544 +1,1117 @@
-import React, { useState } from 'react'
-import { Helmet } from 'react-helmet-async'
-import { Link } from 'react-router-dom'
-import { FiArrowRight, FiCheck, FiAnchor, FiFileText, FiShield, FiUsers, FiTruck, FiTool, FiAlertCircle, FiLoader } from 'react-icons/fi'
-import { useFormSubmit } from '../hooks/useFormSubmit'
-import { registerVendor } from '../services/vendor.api'
+import { useEffect, useMemo, useState } from 'react';
+import { Helmet } from 'react-helmet-async';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  FiCheck,
+  FiSearch,
+  FiX,
+  FiAlertCircle,
+  FiLoader,
+  FiUser,
+  FiMapPin,
+  FiShield,
+  FiBriefcase,
+  FiArrowRight,
+  FiLock,
+  FiUsers,
+} from 'react-icons/fi';
+import { fetchPublicDisciplines, loginVendor, registerVendor } from '../services/vendor.api';
+import {
+  toTitleCase,
+  sanitizeAadhaarInput,
+  sanitizePanInput,
+  sanitizePinInput,
+  sanitizePhoneInput,
+  isValidAadhaar,
+  isValidPan,
+  isValidPinCode,
+} from '../utils/textFormat';
 
+const VENDOR_TYPE_OPTIONS = [
+  'Contractor',
+  'Material Supplier',
+  'Skilled Worker',
+  'Engineer / Consultant',
+  'Company / Firm',
+  'Other',
+];
 
-const disciplines = [
-  {
-    num: '01',
-    title: 'Civil & Marine Contractors',
-    desc: 'Deep foundation piling, coastal breakwaters, riverine culverts, and monolithic RCC superstructures across tidal and alluvial zone conditions.',
-    tags: ['IS 456 Compliant', 'Marine Grade', 'PWD Registered'],
-    icon: <FiAnchor size={18} />,
-  },
-  {
-    num: '02',
-    title: 'Chartered Specialists & Surveyors',
-    desc: 'Geodetic bathymetry, sub-surface geotechnical profiling, littoral sonar contouring, and BIM LOD 400 structural detailing services.',
-    tags: ['FIE Chartered', 'NABL Traceable', 'GPS Geodetic'],
-    icon: <FiFileText size={18} />,
-  },
-  {
-    num: '03',
-    title: 'Specialized Trade Cadres',
-    desc: 'Precision Mivan/Doka formwork carpentry, heavy BBS rebar fabrication master crews, and industrial plant alignment mistries.',
-    tags: ['Formwork Certified', 'Rebar BBS', 'Mivan Specialists'],
-    icon: <FiTool size={18} />,
-  },
-  {
-    num: '04',
-    title: 'Approved Material Stockists',
-    desc: 'Fe 550D primary TMT rebar, high-grade RMC batches, sulfate-resisting marine cement, and structural ISMC/ISMB channels.',
-    tags: ['GSTIN Verified', 'IS 1786 Certified', 'Batch Records'],
-    icon: <FiShield size={18} />,
-  },
-  {
-    num: '05',
-    title: 'Skilled Labour & Manpower',
-    desc: 'ESIC/EPFO enrolled skilled artisans, mason supervisors, bar benders, and EHS-inducted general construction labour.',
-    tags: ['WC Policy', 'ESIC Enrolled', 'EHS Inducted'],
-    icon: <FiUsers size={18} />,
-  },
-  {
-    num: '06',
-    title: 'Plant & Logistics Fleet',
-    desc: 'High-reach concrete boom pumps, transit mixers, 32T tipper mobilization, hydraulic breakers, and island barge transit.',
-    tags: ['Pollution NOC', 'RC Verified', 'Island Capable'],
-    icon: <FiTruck size={18} />,
-  },
-]
+const INITIAL_FORM = {
+  contactPerson: '',
+  companyName: '',
+  email: '',
+  phone: '',
+  vendorType: 'Contractor',
+  password: '',
+  confirmPassword: '',
+  addressLine: '',
+  city: '',
+  state: '',
+  pinCode: '',
+  country: 'India',
+  aadhaarNumber: '',
+  panNumber: '',
+  nomineeName: '',
+  nomineeRelationship: '',
+};
 
-const testimonials = [
-  {
-    quote: "Neevevera's procurement desk enabled consistent material supply without delays across our 4.2 km viaduct corridor. Their rebar sourcing and QC audit trails set a new benchmark for institutional contractors.",
-    name: 'Er. Suresh Mohanty',
-    role: 'Project Director — State Highway Authority, Odisha',
-    initial: 'SM',
-    accent: '#07558F',
-  },
-  {
-    quote: 'Joining the empanelment network gave our firm priority access to continuous BOQs and prompt RTGS settlements. The 72-hour invoice reconciliation is genuinely delivered — not just promised.',
-    name: 'Rajendra Contractors Pvt. Ltd.',
-    role: 'Civil & Marine Subcontractor — Port Blair',
-    initial: 'RC',
-    accent: '#075638',
-  },
-  {
-    quote: 'The statutory KYC process was thorough but efficient. Our Workmen Compensation and labour licensing was verified in under 48 hours, and we received our first indent within a week.',
-    name: 'V.K. Rebar Fabricators',
-    role: 'Approved Material Stockist — Bhubaneswar',
-    initial: 'VK',
-    accent: '#B9923B',
-  },
-]
-
-
-
-// ... existing code down to Vendors component ...
 const Vendors = () => {
-  const { submit, status, errorMsg, reset } = useFormSubmit(registerVendor)
-  const [formData, setFormData] = useState({
-    applicantType: 'company',
-    companyName: '',
-    gstin: '',
-    pan: '',
-    tradeType: '',
-    specialization: 'Civil Site Engineer',
-    experienceYears: '',
-    qualification: '',
-    dailyRate: '',
-    region: 'Odisha Corridor (Primary)',
-    contactPerson: '',
-    phone: '',
-    email: '',
-  })
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialMode = searchParams.get('mode') === 'login' ? 'login' : 'register';
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    
-    // Map dropdown strings to backend enums
-    const tradeMap = {
-      'Civil & Marine Contractor': 'civil-construction',
-      'Chartered Specialist / Surveyor': 'survey-testing',
-      'Specialized Trade Cadre': 'other',
-      'Approved Material Stockist': 'other',
-      'Skilled Labour & Manpower': 'other',
-      'Plant & Logistics Fleet': 'transport-logistics'
+  const [mode, setMode] = useState(initialMode);
+  const [disciplines, setDisciplines] = useState([]);
+  const [loadingDisciplines, setLoadingDisciplines] = useState(true);
+  const [disciplinesError, setDisciplinesError] = useState('');
+  const [portalSettings, setPortalSettings] = useState({
+    nomineeEnabled: true,
+    nomineeRequired: false,
+    allowProfileEdits: true,
+  });
+
+  const [formData, setFormData] = useState(INITIAL_FORM);
+  const [selectedDisciplineIds, setSelectedDisciplineIds] = useState([]);
+  const [disciplineQuery, setDisciplineQuery] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [submittedVendor, setSubmittedVendor] = useState(null);
+
+  const [loginData, setLoginData] = useState({ email: '', password: '' });
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [loginError, setLoginError] = useState('');
+
+  useEffect(() => {
+    let mounted = true;
+    const loadDisciplines = async () => {
+      setLoadingDisciplines(true);
+      setDisciplinesError('');
+      try {
+        const res = await fetchPublicDisciplines(formData.vendorType);
+        if (!mounted) return;
+        const activeList = Array.isArray(res?.data) ? res.data : [];
+        setDisciplines(activeList);
+        if (res?.settings) {
+          setPortalSettings(res.settings);
+        }
+        // Keep only selected IDs that remain eligible for the chosen vendor type
+        setSelectedDisciplineIds((prev) =>
+          prev.filter((id) => activeList.some((item) => item._id === id))
+        );
+      } catch (err) {
+        if (!mounted) return;
+        setDisciplinesError(
+          err?.response?.data?.message || 'Unable to load available services right now. Please refresh.'
+        );
+      } finally {
+        if (mounted) setLoadingDisciplines(false);
+      }
+    };
+
+    loadDisciplines();
+    return () => {
+      mounted = false;
+    };
+  }, [formData.vendorType]);
+
+  const filteredDisciplines = useMemo(() => {
+    const q = disciplineQuery.trim().toLowerCase();
+    if (!q) return disciplines;
+    return disciplines.filter(
+      (d) =>
+        d.name.toLowerCase().includes(q) ||
+        (d.description && d.description.toLowerCase().includes(q))
+    );
+  }, [disciplines, disciplineQuery]);
+
+  const selectedDisciplineObjects = useMemo(
+    () => disciplines.filter((d) => selectedDisciplineIds.includes(d._id)),
+    [disciplines, selectedDisciplineIds]
+  );
+
+  const handleModeSwitch = (nextMode) => {
+    setMode(nextMode);
+    if (nextMode === 'login') {
+      setSearchParams({ mode: 'login' });
+    } else {
+      setSearchParams({});
     }
-    
-    const regionMap = {
-      'Odisha Corridor (Primary)': 'odisha',
-      'Andaman & Nicobar Islands': 'andaman',
-      'Kolkata & West Bengal Zone': 'bengal',
-      'Pan-India / Multi-Region': 'pan-india'
+  };
+
+  const handleTitleBlur = (field) => {
+    setFormData((prev) => ({
+      ...prev,
+      [field]: toTitleCase(prev[field]),
+    }));
+  };
+
+  const clearFieldError = (field) => {
+    if (!fieldErrors[field]) return;
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const toggleDiscipline = (id) => {
+    setSelectedDisciplineIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+    clearFieldError('disciplines');
+  };
+
+  const validateForm = () => {
+    const errors = {};
+    const contactPerson = toTitleCase(formData.contactPerson);
+    const email = formData.email.trim();
+    const phoneDigits = formData.phone.replace(/\D/g, '');
+    const addressLine = toTitleCase(formData.addressLine);
+    const city = toTitleCase(formData.city);
+    const state = toTitleCase(formData.state);
+    const country = toTitleCase(formData.country);
+
+    if (!contactPerson) errors.contactPerson = 'Please enter your full name.';
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      errors.email = 'Please enter a valid email address.';
+    }
+    if (!phoneDigits || phoneDigits.length < 10) {
+      errors.phone = 'Please enter a valid 10-digit mobile number.';
+    }
+    if (!formData.vendorType) {
+      errors.vendorType = 'Please select your vendor type.';
+    }
+    if (!formData.password || formData.password.length < 6) {
+      errors.password = 'Create a password of at least 6 characters so you can sign in later.';
+    }
+    if (formData.password !== formData.confirmPassword) {
+      errors.confirmPassword = 'Passwords do not match.';
+    }
+    if (selectedDisciplineIds.length === 0) {
+      errors.disciplines = 'Please select at least one service you provide.';
+    }
+    if (!addressLine) errors.addressLine = 'Please enter your house, building, or street address.';
+    if (!city) errors.city = 'Please enter your city.';
+    if (!state) errors.state = 'Please enter your state.';
+    if (!isValidPinCode(formData.pinCode)) errors.pinCode = 'PIN code must be 6 digits.';
+    if (!country) errors.country = 'Please enter your country.';
+
+    if (formData.aadhaarNumber && !isValidAadhaar(formData.aadhaarNumber)) {
+      errors.aadhaarNumber = 'Aadhaar number must contain exactly 12 digits.';
+    }
+    if (formData.panNumber && !isValidPan(formData.panNumber)) {
+      errors.panNumber = 'Enter a valid 10-character PAN number (e.g. ABCDE1234F).';
     }
 
-    const isFreelancer = formData.applicantType === 'freelancer';
-    const payload = {
-      applicantType: formData.applicantType,
-      companyName: isFreelancer ? (formData.contactPerson + ' (Independent)') : formData.companyName,
-      contactPerson: formData.contactPerson,
-      email: formData.email,
-      phone: formData.phone,
-      gstNumber: formData.gstin || (isFreelancer ? 'NOT_APPLICABLE' : ''),
-      panNumber: formData.pan,
-      tradeCategory: isFreelancer ? 'civil-construction' : (tradeMap[formData.tradeType] || 'other'),
-      tradeSubCategory: isFreelancer ? formData.specialization : formData.tradeType,
-      specialization: formData.specialization,
-      experienceYears: Number(formData.experienceYears) || 0,
-      qualification: formData.qualification,
-      dailyRate: Number(formData.dailyRate) || 0,
-      regionsServed: regionMap[formData.region] ? [regionMap[formData.region]] : ['other'],
-      pinCode: 'N/A',
-      city: 'N/A',
-      state: 'N/A',
-      message: isFreelancer 
-        ? `Freelancer Registration: ${formData.specialization}, Exp: ${formData.experienceYears} yrs, Qual: ${formData.qualification}`
-        : `Registered via portal. Trade: ${formData.tradeType}, Region: ${formData.region}`,
+    if (portalSettings.nomineeEnabled && portalSettings.nomineeRequired) {
+      if (!toTitleCase(formData.nomineeName)) {
+        errors.nomineeName = 'Please enter nominee name.';
+      }
+      if (!toTitleCase(formData.nomineeRelationship)) {
+        errors.nomineeRelationship = 'Please enter relationship with nominee.';
+      }
     }
-    
-    await submit(payload)
-  }
+
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleRegisterSubmit = async (e) => {
+    e.preventDefault();
+    setSubmitError('');
+
+    if (!validateForm()) {
+      setSubmitError('Please review the highlighted fields before submitting your application.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const payload = {
+        applicantType:
+          formData.vendorType === 'Engineer / Consultant' || formData.vendorType === 'Skilled Worker'
+            ? 'freelancer'
+            : 'company',
+        vendorType: formData.vendorType,
+        contactPerson: toTitleCase(formData.contactPerson),
+        companyName: toTitleCase(formData.companyName),
+        email: formData.email.trim().toLowerCase(),
+        phone: formData.phone.trim(),
+        password: formData.password,
+        disciplineIds: selectedDisciplineIds,
+        addressLine: toTitleCase(formData.addressLine),
+        city: toTitleCase(formData.city),
+        state: toTitleCase(formData.state),
+        pinCode: formData.pinCode.trim(),
+        country: toTitleCase(formData.country) || 'India',
+        aadhaarNumber: formData.aadhaarNumber || undefined,
+        panNumber: formData.panNumber ? sanitizePanInput(formData.panNumber) : undefined,
+        nomineeName: portalSettings.nomineeEnabled ? toTitleCase(formData.nomineeName) : '',
+        nomineeRelationship: portalSettings.nomineeEnabled ? toTitleCase(formData.nomineeRelationship) : '',
+      };
+
+      const res = await registerVendor(payload);
+      if (res?.success && res?.data?.vendor) {
+        setSubmittedVendor(res.data.vendor);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        setSubmitError(res?.message || 'Unable to submit application. Please try again.');
+      }
+    } catch (err) {
+      setSubmitError(
+        err?.response?.data?.message ||
+          err?.message ||
+          'Something went wrong while submitting your application. Your entered details have been kept.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleLoginSubmit = async (e) => {
+    e.preventDefault();
+    setLoginError('');
+    if (!loginData.email.trim() || !loginData.password) {
+      setLoginError('Please enter your email address and password.');
+      return;
+    }
+
+    setLoginLoading(true);
+    try {
+      const res = await loginVendor({
+        email: loginData.email.trim().toLowerCase(),
+        password: loginData.password,
+      });
+      if (res?.success) {
+        navigate('/vendors/dashboard');
+      } else {
+        setLoginError(res?.message || 'Invalid email or password.');
+      }
+    } catch (err) {
+      setLoginError(err?.response?.data?.message || 'Unable to sign in right now. Please try again.');
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const aadhaarPreview = formData.aadhaarNumber
+    ? `XXXX-XXXX-${formData.aadhaarNumber.slice(-4)}`
+    : 'Not Provided';
 
   return (
-    <div className="w-full bg-[#FAF9F6] text-[#171717]">
+    <div className="bg-[#FAF9F6] text-[#111822] min-h-screen">
       <Helmet>
-        <title>Vendor Enrolment & Empanelment | Neevevera</title>
-        <meta name="description" content="Register your enterprise with Neevevera's regional procurement directory. Open to civil contractors, material stockists, and specialized trade cadres." />
+        <title>Vendor Registration & Portal | Neevevara Private Limited</title>
+        <meta
+          name="description"
+          content="Register once with Neevevara Private Limited across multiple services, track application status, and manage your vendor profile."
+        />
       </Helmet>
 
-      {/* ── PAGE HEADER ── */}
-      <section className="border-b border-[#D8D8D2] pt-14 pb-14 bg-gradient-to-b from-[#F2EFE9]/60 to-[#FAF9F6]">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10">
-          <nav className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#6B6B67] mb-6">
-            <Link to="/" className="hover:text-[#07558F] transition-colors">Home</Link>
-            <span className="text-[#D8D8D2]">/</span>
-            <span className="text-[#07558F]">Resource & Vendor Network</span>
-          </nav>
-          <div className="max-w-4xl">
-            <span className="text-[11px] text-[#07558F] uppercase font-bold tracking-widest block mb-3">Procurement & Specialized Trade Architecture</span>
-            <h1 className="font-display font-extrabold text-4xl sm:text-5xl lg:text-[52px] text-[#111822] tracking-tight leading-[1.1] mb-5">
-              Resource & Vendor Network
-            </h1>
-            <p className="text-lg text-[#444440] leading-relaxed max-w-3xl">
-              A curated empanelment of skilled trade cadres, engineering specialists, and certified material stockists across Eastern India and coastal island corridors.
-            </p>
+      {/* Top Portal Header */}
+      <section className="bg-[#0A2540] text-white py-10 sm:py-14 border-b border-[#163659]">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-blue-200 mb-2">
+                Neevevara Private Limited
+              </p>
+              <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-tight">
+                Vendor Registration & Portal
+              </h1>
+              <p className="text-sm sm:text-base text-slate-200 mt-2 max-w-2xl">
+                Register once and select all the services you offer. Sign in anytime to update your details or add more services.
+              </p>
+            </div>
+
+            <div className="inline-flex bg-[#06182B] p-1 rounded border border-[#1E3F66] self-start">
+              <button
+                type="button"
+                onClick={() => handleModeSwitch('register')}
+                className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-xs transition-colors ${
+                  mode === 'register'
+                    ? 'bg-white text-[#0A2540]'
+                    : 'text-slate-200 hover:text-white'
+                }`}
+              >
+                New Registration
+              </button>
+              <button
+                type="button"
+                onClick={() => handleModeSwitch('login')}
+                className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-xs transition-colors ${
+                  mode === 'login'
+                    ? 'bg-white text-[#0A2540]'
+                    : 'text-slate-200 hover:text-white'
+                }`}
+              >
+                Vendor Sign In
+              </button>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* ── MANIFESTO / HERO SPLIT ── */}
-      <section className="py-20 border-b border-[#D8D8D2]">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
-
-            {/* Left Image */}
-            <div className="lg:col-span-7">
-              <div className="relative w-full aspect-[4/3] overflow-hidden rounded-sm bg-[#D8D8D2] shadow-sm">
-                <img
-                  alt="Precision structural rebar inspection and deep foundation works"
-                  src="https://images.pexels.com/photos/1078884/pexels-photo-1078884.jpeg?auto=compress&cs=tinysrgb&w=1200"
-                  className="w-full h-full object-cover grayscale hover:grayscale-0 transition-all duration-700"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#111822]/80 via-[#111822]/30 to-transparent" />
-                <div className="absolute bottom-0 inset-x-0 p-6 text-white">
-                  <span className="text-[11px] uppercase tracking-widest text-[#B9923B] font-bold block mb-1">On-Site Rigor // Quality Verification</span>
-                  <p className="text-sm text-white/90">Saline-grade pile cap shuttering & geodetic baseline calibration at coastal marine jobsites.</p>
-                </div>
-              </div>
-              <div className="mt-3 flex items-center justify-between text-[11px] text-[#6B6B67] font-bold uppercase tracking-wider">
-                <span>FIG 01.1 — Structural Frame Cadre Verification</span>
-                <span className="text-[#075638]">ISO 9001:2015 Audited</span>
-              </div>
-            </div>
-
-            {/* Right Editorial */}
-            <div className="lg:col-span-5 flex flex-col justify-center space-y-8 lg:pt-2">
-              <div>
-                <span className="text-[11px] text-[#07558F] uppercase font-bold tracking-widest block mb-2">Institutional Charter</span>
-                <h2 className="font-display font-bold text-2xl sm:text-3xl text-[#111822] tracking-tight mb-4">
-                  Institutional Operating Standards
-                </h2>
-                <p className="text-base text-[#444440] leading-relaxed">
-                  We bridge regional trade capability with institutional contract discipline, eliminating payment bottlenecks, safety compromises, and fragmented island logistics.
+      <section className="py-8 sm:py-12">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          {mode === 'login' ? (
+            <div className="max-w-md mx-auto bg-white border border-[#D8D8D2] rounded-sm p-6 sm:p-8 shadow-xs">
+              <div className="mb-6">
+                <h2 className="font-display text-xl font-bold text-[#0A2540]">Sign In to Vendor Portal</h2>
+                <p className="text-sm text-[#6B6B67] mt-1">
+                  Access your application status, edit details, or add more services.
                 </p>
               </div>
 
-              <div className="space-y-6 pt-2 border-t border-[#D8D8D2]">
-                {[
-                  { num: '01', title: 'Prompt 72-Hour Audit & Escrow Settlement', desc: 'Strict milestone invoice reconciliation with transparent RA bill tracking and direct RTGS disbursals.' },
-                  { num: '02', title: 'Multi-Project Regional Allocation', desc: 'Continuous deployment opportunities across marine jetties, highway structures, and PEB industrial facilities.' },
-                  { num: '03', title: 'Zero-Compromise Safety & Quality Baselines', desc: 'Pre-site EHS induction, statutory Workmen Compensation coverage, and uncompromised personal protective gear.' },
-                ].map(({ num, title, desc }) => (
-                  <div key={num} className="flex items-start gap-4">
-                    <span className="text-sm font-bold text-[#B9923B] tracking-tight pt-0.5 shrink-0">{num}</span>
-                    <div>
-                      <h3 className="font-display font-bold text-base text-[#111822]">{title}</h3>
-                      <p className="text-sm text-[#6B6B67] mt-1 leading-normal">{desc}</p>
-                    </div>
-                  </div>
-                ))}
+              {loginError && (
+                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xs flex items-start gap-2.5 text-sm text-red-700">
+                  <FiAlertCircle className="shrink-0 mt-0.5" size={16} />
+                  <span>{loginError}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleLoginSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                    Email Address <span className="text-red-600">*</span>
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={loginData.email}
+                    onChange={(e) => setLoginData((prev) => ({ ...prev, email: e.target.value }))}
+                    placeholder="Enter your registered email"
+                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBD5E1] rounded-xs focus:outline-none focus:border-[#0A2540]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                    Password <span className="text-red-600">*</span>
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={loginData.password}
+                    onChange={(e) => setLoginData((prev) => ({ ...prev, password: e.target.value }))}
+                    placeholder="Enter your password"
+                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBD5E1] rounded-xs focus:outline-none focus:border-[#0A2540]"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loginLoading}
+                  className="w-full py-3 bg-[#0A2540] hover:bg-[#073660] disabled:opacity-60 text-white text-sm font-semibold rounded-xs transition-colors flex items-center justify-center gap-2"
+                >
+                  {loginLoading && <FiLoader className="animate-spin" size={16} />}
+                  <span>{loginLoading ? 'Signing In...' : 'Sign In'}</span>
+                </button>
+              </form>
+
+              <div className="mt-6 pt-5 border-t border-[#E2E8F0] text-center text-sm text-[#6B6B67]">
+                New vendor or contractor?{' '}
+                <button
+                  type="button"
+                  onClick={() => handleModeSwitch('register')}
+                  className="font-semibold text-[#07558F] hover:underline"
+                >
+                  Register here
+                </button>
               </div>
             </div>
+          ) : submittedVendor ? (
+            <div className="max-w-2xl mx-auto bg-white border border-[#D8D8D2] rounded-sm p-6 sm:p-10 shadow-xs text-center space-y-6">
+              <div className="w-14 h-14 mx-auto rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
+                <FiCheck size={28} />
+              </div>
 
-          </div>
-        </div>
-      </section>
+              <div>
+                <h2 className="font-display text-2xl font-bold text-[#0A2540]">Application Submitted</h2>
+                <p className="text-base text-[#334155] mt-2">
+                  Your application has been submitted successfully. Our team will review your details.
+                </p>
+              </div>
 
-      {/* ── CORE DISCIPLINES ── */}
-      <section className="py-20 border-b border-[#D8D8D2] bg-white">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-14 gap-4">
-            <div>
-              <span className="text-[11px] text-[#07558F] uppercase font-bold tracking-widest block mb-2">Trade Spectrum</span>
-              <h2 className="font-display font-bold text-3xl sm:text-4xl text-[#111822] tracking-tight">Core Empanelment Disciplines</h2>
-            </div>
-            <p className="text-xs font-bold text-[#6B6B67] uppercase tracking-wider">Active Regional Procurement Directory</p>
-          </div>
-
-          <div className="border-t border-[#D8D8D2] divide-y divide-[#D8D8D2]">
-            {disciplines.map(({ num, title, desc, tags, icon }) => (
-              <div key={num} className="group py-8 lg:py-10 hover:bg-[#F4F2EC]/50 px-4 -mx-4 rounded transition-colors">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-8 items-start">
-                  <div className="lg:col-span-1 text-sm font-bold text-[#B9923B]">{num}</div>
-                  <div className="lg:col-span-3">
-                    <div className="flex items-center gap-2 mb-1 text-[#07558F]">{icon}</div>
-                    <h3 className="font-display font-bold text-xl sm:text-2xl text-[#111822] group-hover:text-[#07558F] transition-colors">{title}</h3>
+              <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xs p-5 text-left space-y-3 text-sm">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <span className="text-[#64748B]">Applicant Name:</span>
+                  <span className="font-semibold text-[#0A2540]">{submittedVendor.contactPerson}</span>
+                </div>
+                {submittedVendor.companyName && (
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <span className="text-[#64748B]">Business / Company:</span>
+                    <span className="font-semibold text-[#0A2540]">{submittedVendor.companyName}</span>
                   </div>
-                  <div className="lg:col-span-5">
-                    <p className="text-sm text-[#444440] leading-relaxed">{desc}</p>
-                    <div className="flex flex-wrap gap-1.5 mt-3">
-                      {tags.map(t => (
-                        <span key={t} className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide bg-[#F2EFE9] text-[#07558F] border border-[#D8D8D2] rounded-sm">{t}</span>
+                )}
+                <div className="flex flex-wrap justify-between gap-2">
+                  <span className="text-[#64748B]">Status:</span>
+                  <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                    Pending Review
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[#64748B] block mb-1.5">Selected Services:</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(submittedVendor.disciplines || []).map((d) => (
+                      <span
+                        key={d.disciplineId || d.name}
+                        className="px-2.5 py-1 text-xs font-medium bg-white border border-[#CBD5E1] rounded-xs text-[#0A2540]"
+                      >
+                        {d.name} — Pending Review
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => navigate('/vendors/dashboard')}
+                  className="w-full sm:w-auto px-6 py-3 bg-[#0A2540] hover:bg-[#073660] text-white text-sm font-semibold rounded-xs transition-colors inline-flex items-center justify-center gap-2"
+                >
+                  <span>Go to Vendor Dashboard</span>
+                  <FiArrowRight size={16} />
+                </button>
+                <Link
+                  to="/"
+                  className="w-full sm:w-auto px-6 py-3 bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] text-[#334155] text-sm font-semibold rounded-xs transition-colors"
+                >
+                  Back to Home
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleRegisterSubmit} noValidate className="space-y-6">
+              {submitError && (
+                <div className="p-4 bg-red-50 border border-red-200 rounded-xs flex items-start gap-3 text-sm text-red-700">
+                  <FiAlertCircle className="shrink-0 mt-0.5" size={18} />
+                  <span>{submitError}</span>
+                </div>
+              )}
+
+              {/* Section A — Basic Information */}
+              <div className="bg-white border border-[#D8D8D2] rounded-sm p-5 sm:p-7 shadow-xs">
+                <div className="flex items-center gap-2.5 pb-4 mb-5 border-b border-[#E2E8F0]">
+                  <span className="w-7 h-7 rounded-full bg-[#0A2540] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                    A
+                  </span>
+                  <div>
+                    <h2 className="font-display text-lg font-bold text-[#0A2540]">Basic Information</h2>
+                    <p className="text-xs text-[#64748B]">Tell us who you are and how we can reach you.</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                      Full Name <span className="text-red-600">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.contactPerson}
+                      onChange={(e) => {
+                        setFormData((p) => ({ ...p, contactPerson: e.target.value }));
+                        clearFieldError('contactPerson');
+                      }}
+                      onBlur={() => handleTitleBlur('contactPerson')}
+                      placeholder="Enter your full name"
+                      className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-xs focus:outline-none focus:border-[#0A2540] ${
+                        fieldErrors.contactPerson ? 'border-red-500' : 'border-[#CBD5E1]'
+                      }`}
+                    />
+                    {fieldErrors.contactPerson && (
+                      <p className="text-xs text-red-600 mt-1">{fieldErrors.contactPerson}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                      Business / Company Name <span className="text-[#64748B] font-normal">(Optional for individuals)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.companyName}
+                      onChange={(e) => setFormData((p) => ({ ...p, companyName: e.target.value }))}
+                      onBlur={() => handleTitleBlur('companyName')}
+                      placeholder="Enter your company or business name"
+                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBD5E1] rounded-xs focus:outline-none focus:border-[#0A2540]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                      Email Address <span className="text-red-600">*</span>
+                    </label>
+                    <input
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => {
+                        setFormData((p) => ({ ...p, email: e.target.value }));
+                        clearFieldError('email');
+                      }}
+                      placeholder="Enter your email address"
+                      className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-xs focus:outline-none focus:border-[#0A2540] ${
+                        fieldErrors.email ? 'border-red-500' : 'border-[#CBD5E1]'
+                      }`}
+                    />
+                    {fieldErrors.email && (
+                      <p className="text-xs text-red-600 mt-1">{fieldErrors.email}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                      Mobile Number <span className="text-red-600">*</span>
+                    </label>
+                    <input
+                      type="tel"
+                      value={formData.phone}
+                      onChange={(e) => {
+                        setFormData((p) => ({ ...p, phone: sanitizePhoneInput(e.target.value) }));
+                        clearFieldError('phone');
+                      }}
+                      placeholder="Enter your mobile number"
+                      className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-xs focus:outline-none focus:border-[#0A2540] ${
+                        fieldErrors.phone ? 'border-red-500' : 'border-[#CBD5E1]'
+                      }`}
+                    />
+                    {fieldErrors.phone && (
+                      <p className="text-xs text-red-600 mt-1">{fieldErrors.phone}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                      Vendor Type <span className="text-red-600">*</span>
+                    </label>
+                    <select
+                      value={formData.vendorType}
+                      onChange={(e) => {
+                        setFormData((p) => ({ ...p, vendorType: e.target.value }));
+                        clearFieldError('vendorType');
+                      }}
+                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBD5E1] rounded-xs focus:outline-none focus:border-[#0A2540]"
+                    >
+                      {VENDOR_TYPE_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:col-span-2 pt-2 border-t border-[#F1F5F9]">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                        Create Password <span className="text-red-600">*</span>
+                      </label>
+                      <input
+                        type="password"
+                        value={formData.password}
+                        onChange={(e) => {
+                          setFormData((p) => ({ ...p, password: e.target.value }));
+                          clearFieldError('password');
+                        }}
+                        placeholder="Minimum 6 characters"
+                        className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-xs focus:outline-none focus:border-[#0A2540] ${
+                          fieldErrors.password ? 'border-red-500' : 'border-[#CBD5E1]'
+                        }`}
+                      />
+                      {fieldErrors.password && (
+                        <p className="text-xs text-red-600 mt-1">{fieldErrors.password}</p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                        Confirm Password <span className="text-red-600">*</span>
+                      </label>
+                      <input
+                        type="password"
+                        value={formData.confirmPassword}
+                        onChange={(e) => {
+                          setFormData((p) => ({ ...p, confirmPassword: e.target.value }));
+                          clearFieldError('confirmPassword');
+                        }}
+                        placeholder="Re-enter password"
+                        className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-xs focus:outline-none focus:border-[#0A2540] ${
+                          fieldErrors.confirmPassword ? 'border-red-500' : 'border-[#CBD5E1]'
+                        }`}
+                      />
+                      {fieldErrors.confirmPassword && (
+                        <p className="text-xs text-red-600 mt-1">{fieldErrors.confirmPassword}</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Section B — Services Offered (Multiple Disciplines) */}
+              <div className="bg-white border border-[#D8D8D2] rounded-sm p-5 sm:p-7 shadow-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-[#E2E8F0]">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-7 h-7 rounded-full bg-[#0A2540] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                      B
+                    </span>
+                    <div>
+                      <h2 className="font-display text-lg font-bold text-[#0A2540]">What services do you provide?</h2>
+                      <p className="text-xs text-[#64748B]">
+                        Select all the services you offer. You can choose more than one.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-xs font-semibold text-[#0A2540] bg-[#F1F5F9] px-3 py-1 rounded-full self-start sm:self-auto">
+                    {selectedDisciplineIds.length} Selected
+                  </span>
+                </div>
+
+                {/* Selected Chips Row */}
+                {selectedDisciplineObjects.length > 0 && (
+                  <div className="mb-4 p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xs">
+                    <div className="text-xs font-semibold text-[#475569] mb-2">Selected Services:</div>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedDisciplineObjects.map((disc) => (
+                        <span
+                          key={disc._id}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#0A2540] text-white rounded-xs"
+                        >
+                          <span>{disc.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => toggleDiscipline(disc._id)}
+                            aria-label={`Remove ${disc.name}`}
+                            className="hover:text-blue-200 focus:outline-none"
+                          >
+                            <FiX size={14} />
+                          </button>
+                        </span>
                       ))}
                     </div>
                   </div>
-                  <div className="lg:col-span-3 flex lg:justify-end items-start">
-                    <a href="#empanelment-form" className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#111822] group-hover:text-[#07558F] transition-colors">
-                      <span>Register for This Discipline</span>
-                      <FiArrowRight size={13} className="transition-transform group-hover:translate-x-1" />
-                    </a>
+                )}
+
+                {/* Search Input */}
+                {disciplines.length > 4 && (
+                  <div className="relative mb-4">
+                    <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]" size={15} />
+                    <input
+                      type="text"
+                      value={disciplineQuery}
+                      onChange={(e) => setDisciplineQuery(e.target.value)}
+                      placeholder="Search available services..."
+                      className="w-full pl-9 pr-4 py-2 text-sm bg-white border border-[#CBD5E1] rounded-xs focus:outline-none focus:border-[#0A2540]"
+                    />
                   </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+                )}
 
-      {/* ── EMPANELMENT LIFECYCLE ── */}
-      <section className="py-20 border-b border-[#D8D8D2]">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10">
-          <div className="max-w-2xl mb-14">
-            <span className="text-[11px] text-[#07558F] uppercase font-bold tracking-widest block mb-2">Workflow Protocol</span>
-            <h2 className="font-display font-bold text-3xl sm:text-4xl text-[#111822] tracking-tight">Empanelment Lifecycle</h2>
-            <p className="text-base text-[#444440] mt-3">An audited, transparent onboarding path designed for immediate site mobilization.</p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {[
-              { stage: 'Stage 01', title: 'Intake Dossier', desc: 'Online submission of enterprise credentials, past project registries, machinery schedules, and primary trade classification.', meta: 'Form Duration: 15 Mins', status: 'Stage Active', statusColor: '#07558F' },
-              { stage: 'Stage 02', title: 'Statutory KYC & Audit', desc: 'Direct authentication of GSTIN, PAN, Labour Licenses, ESIC/EPFO establishments, and valid Workmen Compensation policies.', meta: 'SLA: 48–72 Hours', status: 'Automated Check', statusColor: '#075638' },
-              { stage: 'Stage 03', title: 'Regional Indent Allocation', desc: 'MoU execution on verified Schedule of Rates (SoR), digital work orders, and privileged routing of local site BOQs.', meta: 'Output: Active Indent Access', status: 'Ready', statusColor: '#111822' },
-            ].map(({ stage, title, desc, meta, status, statusColor }) => (
-              <div key={stage} className="bg-white p-7 border border-[#D8D8D2] flex flex-col justify-between shadow-sm rounded-sm">
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#B9923B] block mb-4">{stage}</span>
-                  <h3 className="font-display font-bold text-xl text-[#111822] mb-3">{title}</h3>
-                  <p className="text-sm text-[#6B6B67] leading-relaxed">{desc}</p>
-                </div>
-                <div className="pt-5 mt-5 border-t border-[#D8D8D2] flex items-center justify-between text-[11px] font-bold uppercase tracking-wide">
-                  <span className="text-[#6B6B67]">{meta}</span>
-                  <span style={{ color: statusColor }}>{status}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Island Protocol Note */}
-          <div className="mt-10 p-5 bg-[#F4F2EC] border border-[#D8D8D2] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-sm">
-            <div className="flex items-center gap-3">
-              <FiAnchor size={22} className="text-[#07558F] shrink-0" />
-              <p className="text-sm text-[#444440]">
-                <strong className="text-[#111822]">Specialized Maritime Protocol:</strong> Vendors supplying to Port Blair, Havelock, and Neil Island sites receive port staging assistance at Kolkata and priority customs transit support.
-              </p>
-            </div>
-            <span className="text-[11px] font-bold text-[#6B6B67] uppercase tracking-wider shrink-0 bg-white px-3 py-1.5 border border-[#D8D8D2] rounded-sm whitespace-nowrap">
-              Andaman Protocol NV-744
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* ── VENDOR TESTIMONIALS ── */}
-      <section className="py-20 border-b border-[#D8D8D2] bg-white">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10">
-          <div className="mb-12">
-            <span className="text-[11px] text-[#07558F] uppercase font-bold tracking-widest block mb-2">Partner Feedback</span>
-            <h2 className="font-display font-bold text-3xl sm:text-4xl text-[#111822] tracking-tight">What Our Vendors Say</h2>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {testimonials.map(({ quote, name, role, initial, accent }) => (
-              <div key={name} className="bg-[#FAF9F6] border border-[#D8D8D2] p-6 flex flex-col justify-between rounded-sm shadow-sm">
-                <div>
-                  <div className="text-3xl font-bold mb-4" style={{ color: accent }}>"</div>
-                  <p className="text-sm text-[#444440] leading-relaxed italic">{quote}</p>
-                </div>
-                <div className="pt-5 mt-5 border-t border-[#D8D8D2] flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full flex items-center justify-center text-white text-sm font-bold shrink-0" style={{ backgroundColor: accent }}>
-                    {initial}
+                {loadingDisciplines ? (
+                  <div className="py-8 flex items-center justify-center gap-2 text-sm text-[#64748B]">
+                    <FiLoader className="animate-spin" size={16} />
+                    <span>Loading available services...</span>
                   </div>
+                ) : disciplinesError ? (
+                  <div className="p-4 bg-red-50 border border-red-200 rounded-xs text-sm text-red-700">
+                    {disciplinesError}
+                  </div>
+                ) : disciplines.length === 0 ? (
+                  <div className="p-6 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xs text-center text-sm text-[#475569]">
+                    No eligible services are currently available. Please check back later or contact our team.
+                  </div>
+                ) : filteredDisciplines.length === 0 ? (
+                  <div className="p-6 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xs text-center text-sm text-[#475569]">
+                    No services match &ldquo;{disciplineQuery}&rdquo;. Try another keyword.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {filteredDisciplines.map((disc) => {
+                      const isSelected = selectedDisciplineIds.includes(disc._id);
+                      return (
+                        <button
+                          key={disc._id}
+                          type="button"
+                          onClick={() => toggleDiscipline(disc._id)}
+                          aria-pressed={isSelected}
+                          className={`text-left p-3.5 rounded-xs border transition-colors flex items-start gap-3 ${
+                            isSelected
+                              ? 'bg-[#EFF6FF] border-[#0A2540] ring-1 ring-[#0A2540]'
+                              : 'bg-white border-[#CBD5E1] hover:border-[#64748B]'
+                          }`}
+                        >
+                          <span
+                            className={`w-5 h-5 rounded-xs border flex items-center justify-center shrink-0 mt-0.5 ${
+                              isSelected
+                                ? 'bg-[#0A2540] border-[#0A2540] text-white'
+                                : 'bg-white border-[#94A3B8]'
+                            }`}
+                          >
+                            {isSelected && <FiCheck size={13} />}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-[#0A2540] leading-snug">{disc.name}</div>
+                            {disc.description && (
+                              <div className="text-xs text-[#64748B] mt-1 line-clamp-2">{disc.description}</div>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {fieldErrors.disciplines && (
+                  <p className="text-xs text-red-600 mt-2">{fieldErrors.disciplines}</p>
+                )}
+              </div>
+
+              {/* Section C — Address Details */}
+              <div className="bg-white border border-[#D8D8D2] rounded-sm p-5 sm:p-7 shadow-xs">
+                <div className="flex items-center gap-2.5 pb-4 mb-5 border-b border-[#E2E8F0]">
+                  <span className="w-7 h-7 rounded-full bg-[#0A2540] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                    C
+                  </span>
                   <div>
-                    <div className="text-sm font-bold text-[#111822]">{name}</div>
-                    <div className="text-[11px] text-[#6B6B67]">{role}</div>
+                    <h2 className="font-display text-lg font-bold text-[#0A2540]">Address Details</h2>
+                    <p className="text-xs text-[#64748B]">Enter your office or correspondence address.</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                      House / Building / Street Address <span className="text-red-600">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.addressLine}
+                      onChange={(e) => {
+                        setFormData((p) => ({ ...p, addressLine: e.target.value }));
+                        clearFieldError('addressLine');
+                      }}
+                      onBlur={() => handleTitleBlur('addressLine')}
+                      placeholder="Enter house number, building name, and street"
+                      className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-xs focus:outline-none focus:border-[#0A2540] ${
+                        fieldErrors.addressLine ? 'border-red-500' : 'border-[#CBD5E1]'
+                      }`}
+                    />
+                    {fieldErrors.addressLine && (
+                      <p className="text-xs text-red-600 mt-1">{fieldErrors.addressLine}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                      City <span className="text-red-600">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.city}
+                      onChange={(e) => {
+                        setFormData((p) => ({ ...p, city: e.target.value }));
+                        clearFieldError('city');
+                      }}
+                      onBlur={() => handleTitleBlur('city')}
+                      placeholder="Enter city"
+                      className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-xs focus:outline-none focus:border-[#0A2540] ${
+                        fieldErrors.city ? 'border-red-500' : 'border-[#CBD5E1]'
+                      }`}
+                    />
+                    {fieldErrors.city && <p className="text-xs text-red-600 mt-1">{fieldErrors.city}</p>}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                      State <span className="text-red-600">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.state}
+                      onChange={(e) => {
+                        setFormData((p) => ({ ...p, state: e.target.value }));
+                        clearFieldError('state');
+                      }}
+                      onBlur={() => handleTitleBlur('state')}
+                      placeholder="Enter state"
+                      className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-xs focus:outline-none focus:border-[#0A2540] ${
+                        fieldErrors.state ? 'border-red-500' : 'border-[#CBD5E1]'
+                      }`}
+                    />
+                    {fieldErrors.state && <p className="text-xs text-red-600 mt-1">{fieldErrors.state}</p>}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                      PIN Code <span className="text-red-600">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={formData.pinCode}
+                      onChange={(e) => {
+                        setFormData((p) => ({ ...p, pinCode: sanitizePinInput(e.target.value) }));
+                        clearFieldError('pinCode');
+                      }}
+                      placeholder="6-digit PIN code"
+                      className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-xs focus:outline-none focus:border-[#0A2540] ${
+                        fieldErrors.pinCode ? 'border-red-500' : 'border-[#CBD5E1]'
+                      }`}
+                    />
+                    {fieldErrors.pinCode && <p className="text-xs text-red-600 mt-1">{fieldErrors.pinCode}</p>}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                      Country <span className="text-red-600">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.country}
+                      onChange={(e) => {
+                        setFormData((p) => ({ ...p, country: e.target.value }));
+                        clearFieldError('country');
+                      }}
+                      onBlur={() => handleTitleBlur('country')}
+                      placeholder="Enter country"
+                      className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-xs focus:outline-none focus:border-[#0A2540] ${
+                        fieldErrors.country ? 'border-red-500' : 'border-[#CBD5E1]'
+                      }`}
+                    />
+                    {fieldErrors.country && <p className="text-xs text-red-600 mt-1">{fieldErrors.country}</p>}
                   </div>
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
 
-      {/* ── EMPANELMENT REGISTRATION FORM ── */}
-      <section className="py-20 border-b border-[#D8D8D2]" id="empanelment-form">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
-            <div className="lg:col-span-4 space-y-6">
-              <div>
-                <span className="text-[11px] text-[#07558F] uppercase font-bold tracking-widest block mb-2">Open Trade Empanelment</span>
-                <h2 className="font-display font-bold text-3xl text-[#111822] tracking-tight">Register for Empanelment</h2>
-                <p className="text-sm text-[#6B6B67] mt-3 leading-relaxed">
-                  Partner with an institutional contractor committed to prompt statutory settlements, safe environments, and lasting structural execution.
-                </p>
-              </div>
-              <div className="space-y-3">
-                {['GSTIN Verification within 24 Hours', 'Dedicated Procurement Desk Contact', 'Priority BOQ Access Post-Approval', 'Statutory Dispute Resolution Framework', 'Island Logistics Coordination'].map(pt => (
-                  <div key={pt} className="flex items-center gap-2.5 text-sm text-[#444440]">
-                    <FiCheck size={14} className="text-[#075638] shrink-0" />
-                    <span>{pt}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="p-4 bg-[#F4F2EC] border border-[#D8D8D2] rounded-sm text-xs text-[#6B6B67]">
-                <div className="font-bold text-[#111822] text-sm mb-1">Procurement Desk</div>
-                <div>Ph: +91 8596911655</div>
-                <div>vendors@neevevara.com</div>
-              </div>
-            </div>
-
-            <div className="lg:col-span-8 bg-white border border-[#D8D8D2] p-6 lg:p-8 rounded-sm shadow-sm">
-              {status === 'success' ? (
-                <div className="h-full flex flex-col items-center justify-center text-center py-12 space-y-4">
-                  <div className="w-14 h-14 rounded-full bg-[#075638]/10 flex items-center justify-center">
-                    <FiCheck size={26} className="text-[#075638]" />
-                  </div>
-                  <h3 className="font-display text-xl font-bold text-[#111822]">Application Received</h3>
-                  <p className="text-sm text-[#6B6B67] max-w-sm">Our procurement desk will verify your GSTIN and contact details within 48–72 business hours with an empanelment reference ID.</p>
-                </div>
-              ) : (
-                <>
-                  <div className="border-b border-[#D8D8D2] pb-3 mb-4">
-                    <span className="text-[11px] text-[#07558F] uppercase font-bold tracking-widest block mb-0.5">Empanelment Intake Dossier</span>
-                    <h3 className="font-display text-lg font-bold text-[#111822] uppercase">
-                      {formData.applicantType === 'freelancer' ? 'Professional Registration — Civil Consultant / Freelancer' : 'Stage 01 — Enterprise / Vendor Registration'}
-                    </h3>
-                  </div>
-
-                  {/* Applicant Type Toggle */}
-                  <div className="flex items-center gap-1.5 mb-5 p-1 bg-[#F4F2EC] border border-[#D8D8D2] rounded-xs">
-                    <button
-                      type="button"
-                      onClick={() => setFormData({ ...formData, applicantType: 'company' })}
-                      className={`flex-1 py-2 text-[11px] font-bold uppercase tracking-wider transition-all ${
-                        formData.applicantType === 'company'
-                          ? 'bg-[#07558F] text-white shadow-xs'
-                          : 'text-[#6B6B67] hover:text-[#111822]'
-                      }`}
-                    >
-                      Corporate Subcontractor / Supplier
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFormData({ ...formData, applicantType: 'freelancer' })}
-                      className={`flex-1 py-2 text-[11px] font-bold uppercase tracking-wider transition-all ${
-                        formData.applicantType === 'freelancer'
-                          ? 'bg-[#07558F] text-white shadow-xs'
-                          : 'text-[#6B6B67] hover:text-[#111822]'
-                      }`}
-                    >
-                      Independent Engineer / Freelance Specialist
-                    </button>
-                  </div>
-                  <form className="space-y-3.5" onSubmit={handleSubmit}>
-                    {status === 'error' && (
-                      <div className="flex items-start gap-2.5 p-3.5 bg-red-50 border border-red-200 text-xs font-medium text-red-800 mb-4">
-                        <FiAlertCircle size={15} className="shrink-0 mt-0.5" />
-                        <span>{errorMsg}</span>
-                      </div>
-                    )}
-                    {formData.applicantType === 'company' ? (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                        <div className="space-y-1">
-                          <label className="text-[10px] text-[#111822] uppercase font-bold tracking-wide block">Company / Firm Name *</label>
-                          <input required type="text" value={formData.companyName} onChange={e => setFormData({...formData, companyName: e.target.value})} disabled={status === 'loading'} placeholder="e.g. Apex Civil Contractors Pvt. Ltd." className="w-full bg-[#FAF9F6] border border-[#D8D8D2] px-3 py-2 text-[#111822] text-xs focus:outline-none focus:border-[#07558F]" />
-                        </div>
-                        <div className="space-y-1">
-                          <label className="text-[10px] text-[#111822] uppercase font-bold tracking-wide block">GSTIN *</label>
-                          <input required type="text" value={formData.gstin} onChange={e => setFormData({...formData, gstin: e.target.value})} disabled={status === 'loading'} placeholder="e.g. 21AADCB2230M1ZP" className="w-full bg-[#FAF9F6] border border-[#D8D8D2] px-3 py-2 text-[#111822] text-xs focus:outline-none focus:border-[#07558F]" />
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                        <div className="space-y-1">
-                          <label className="text-[10px] text-[#111822] uppercase font-bold tracking-wide block">Engineering Specialization *</label>
-                          <select required value={formData.specialization} onChange={e => setFormData({...formData, specialization: e.target.value})} disabled={status === 'loading'} className="w-full bg-[#FAF9F6] border border-[#D8D8D2] px-3 py-2 text-[#111822] text-xs focus:outline-none focus:border-[#07558F]">
-                            <option value="Civil Site Engineer">Civil Site Engineer / Supervisor</option>
-                            <option value="Structural Draughtsman">Structural Draughtsman (BIM/AutoCAD)</option>
-                            <option value="Land Surveyor">Land / Geodetic Surveyor</option>
-                            <option value="QC Inspector">Quality Control / Concrete Testing Inspector</option>
-                            <option value="Quantity Surveyor">Quantity Surveyor / DSR Cost Estimator</option>
-                            <option value="Safety Officer">Safety & EHS Officer</option>
-                          </select>
-                        </div>
-                        <div className="space-y-1">
-                          <label className="text-[10px] text-[#111822] uppercase font-bold tracking-wide block">Highest Engineering Qualification *</label>
-                          <input required type="text" value={formData.qualification} onChange={e => setFormData({...formData, qualification: e.target.value})} disabled={status === 'loading'} placeholder="e.g. B.Tech Civil / Diploma Civil / Chartered Engineer" className="w-full bg-[#FAF9F6] border border-[#D8D8D2] px-3 py-2 text-[#111822] text-xs focus:outline-none focus:border-[#07558F]" />
-                        </div>
-                      </div>
-                    )}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      <div className="space-y-1">
-                        <label className="text-[10px] text-[#111822] uppercase font-bold tracking-wide block">PAN *</label>
-                        <input required type="text" value={formData.pan} onChange={e => setFormData({...formData, pan: e.target.value})} disabled={status === 'loading'} placeholder="e.g. AADCB2230M" className="w-full bg-[#FAF9F6] border border-[#D8D8D2] px-3 py-2 text-[#111822] text-xs focus:outline-none focus:border-[#07558F]" />
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-[10px] text-[#111822] uppercase font-bold tracking-wide block">Primary Trade Discipline *</label>
-                        <select required value={formData.tradeType} onChange={e => setFormData({...formData, tradeType: e.target.value})} disabled={status === 'loading'} className="w-full bg-[#FAF9F6] border border-[#D8D8D2] px-3 py-2 text-[#111822] text-xs focus:outline-none focus:border-[#07558F]">
-                          <option value="">Select Discipline</option>
-                          <option value="Civil & Marine Contractor">Civil & Marine Contractor</option>
-                          <option value="Chartered Specialist / Surveyor">Chartered Specialist / Surveyor</option>
-                          <option value="Specialized Trade Cadre">Specialized Trade Cadre</option>
-                          <option value="Approved Material Stockist">Approved Material Stockist</option>
-                          <option value="Skilled Labour & Manpower">Skilled Labour & Manpower</option>
-                          <option value="Plant & Logistics Fleet">Plant & Logistics Fleet</option>
-                        </select>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      <div className="space-y-1">
-                        <label className="text-[10px] text-[#111822] uppercase font-bold tracking-wide block">Preferred Regional Corridor *</label>
-                        <select required value={formData.region} onChange={e => setFormData({...formData, region: e.target.value})} disabled={status === 'loading'} className="w-full bg-[#FAF9F6] border border-[#D8D8D2] px-3 py-2 text-[#111822] text-xs focus:outline-none focus:border-[#07558F]">
-                          <option value="">Select Region</option>
-                          <option value="Odisha Corridor (Primary)">Odisha Corridor (Primary)</option>
-                          <option value="Andaman & Nicobar Islands">Andaman & Nicobar Islands</option>
-                          <option value="Kolkata & West Bengal Zone">Kolkata & West Bengal Zone</option>
-                          <option value="Pan-India / Multi-Region">Pan-India / Multi-Region</option>
-                        </select>
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-[10px] text-[#111822] uppercase font-bold tracking-wide block">Contact Person *</label>
-                        <input required type="text" value={formData.contactPerson} onChange={e => setFormData({...formData, contactPerson: e.target.value})} disabled={status === 'loading'} placeholder="Name of authorized signatory" className="w-full bg-[#FAF9F6] border border-[#D8D8D2] px-3 py-2 text-[#111822] text-xs focus:outline-none focus:border-[#07558F]" />
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      <div className="space-y-1">
-                        <label className="text-[10px] text-[#111822] uppercase font-bold tracking-wide block">Phone *</label>
-                        <input required type="tel" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} disabled={status === 'loading'} placeholder="+91 XXXXX XXXXX" className="w-full bg-[#FAF9F6] border border-[#D8D8D2] px-3 py-2 text-[#111822] text-xs focus:outline-none focus:border-[#07558F]" />
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-[10px] text-[#111822] uppercase font-bold tracking-wide block">Official Email *</label>
-                        <input required type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} disabled={status === 'loading'} placeholder="official@company.com" className="w-full bg-[#FAF9F6] border border-[#D8D8D2] px-3 py-2 text-[#111822] text-xs focus:outline-none focus:border-[#07558F]" />
-                      </div>
-                    </div>
-                    <button type="submit" disabled={status === 'loading'} className="w-full py-3 bg-[#07558F] hover:bg-[#054373] disabled:opacity-60 text-white text-xs uppercase tracking-widest font-bold transition-colors shadow-sm flex items-center justify-center gap-2 rounded-sm">
-                      {status === 'loading' ? 'Submitting Registration...' : 'Register for Empanelment →'}
-                    </button>
-                    <p className="text-[10px] text-[#6B6B67] text-center leading-relaxed">
-                      By submitting, you consent to statutory KYC verification per Neevevera's{' '}
-                      <Link to="/terms" className="text-[#07558F] underline hover:text-[#054373]">Terms</Link> and{' '}
-                      <Link to="/privacy" className="text-[#07558F] underline hover:text-[#054373]">Privacy Policy</Link>. Reference ID will be issued within 48 hours.
+              {/* Section D — Identity Details */}
+              <div className="bg-white border border-[#D8D8D2] rounded-sm p-5 sm:p-7 shadow-xs">
+                <div className="flex items-center gap-2.5 pb-4 mb-5 border-b border-[#E2E8F0]">
+                  <span className="w-7 h-7 rounded-full bg-[#0A2540] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                    D
+                  </span>
+                  <div>
+                    <h2 className="font-display text-lg font-bold text-[#0A2540]">Identity Details</h2>
+                    <p className="text-xs text-[#64748B]">
+                      Identity details are protected and only visible to authorized company administrators.
                     </p>
-                  </form>
-                </>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                      Aadhaar Number <span className="text-[#64748B] font-normal">(12 digits)</span>
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      autoCapitalize="none"
+                      value={formData.aadhaarNumber}
+                      onChange={(e) => {
+                        setFormData((p) => ({ ...p, aadhaarNumber: sanitizeAadhaarInput(e.target.value) }));
+                        clearFieldError('aadhaarNumber');
+                      }}
+                      placeholder="Enter 12-digit Aadhaar number"
+                      className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-xs focus:outline-none focus:border-[#0A2540] ${
+                        fieldErrors.aadhaarNumber ? 'border-red-500' : 'border-[#CBD5E1]'
+                      }`}
+                    />
+                    <p className="text-[11px] text-[#64748B] mt-1 flex items-center gap-1">
+                      <FiLock size={11} /> Numbers only. Masked in general views.
+                    </p>
+                    {fieldErrors.aadhaarNumber && (
+                      <p className="text-xs text-red-600 mt-1">{fieldErrors.aadhaarNumber}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                      PAN Number <span className="text-[#64748B] font-normal">(Auto uppercase)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.panNumber}
+                      onChange={(e) => {
+                        setFormData((p) => ({ ...p, panNumber: sanitizePanInput(e.target.value) }));
+                        clearFieldError('panNumber');
+                      }}
+                      placeholder="e.g. ABCDE1234F"
+                      className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-xs uppercase focus:outline-none focus:border-[#0A2540] ${
+                        fieldErrors.panNumber ? 'border-red-500' : 'border-[#CBD5E1]'
+                      }`}
+                    />
+                    {fieldErrors.panNumber && (
+                      <p className="text-xs text-red-600 mt-1">{fieldErrors.panNumber}</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Section E — Nominee Details (Configurable from Admin) */}
+              {portalSettings.nomineeEnabled && (
+                <div className="bg-white border border-[#D8D8D2] rounded-sm p-5 sm:p-7 shadow-xs">
+                  <div className="flex items-center gap-2.5 pb-4 mb-5 border-b border-[#E2E8F0]">
+                    <span className="w-7 h-7 rounded-full bg-[#0A2540] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                      E
+                    </span>
+                    <div>
+                      <h2 className="font-display text-lg font-bold text-[#0A2540]">
+                        Nominee Details {!portalSettings.nomineeRequired && '(Optional)'}
+                      </h2>
+                      <p className="text-xs text-[#64748B]">Provide a family member or trusted contact for records.</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                        Nominee Name {portalSettings.nomineeRequired && <span className="text-red-600">*</span>}
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.nomineeName}
+                        onChange={(e) => {
+                          setFormData((p) => ({ ...p, nomineeName: e.target.value }));
+                          clearFieldError('nomineeName');
+                        }}
+                        onBlur={() => handleTitleBlur('nomineeName')}
+                        placeholder="Enter nominee full name"
+                        className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-xs focus:outline-none focus:border-[#0A2540] ${
+                          fieldErrors.nomineeName ? 'border-red-500' : 'border-[#CBD5E1]'
+                        }`}
+                      />
+                      {fieldErrors.nomineeName && (
+                        <p className="text-xs text-red-600 mt-1">{fieldErrors.nomineeName}</p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                        Relationship with Nominee {portalSettings.nomineeRequired && <span className="text-red-600">*</span>}
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.nomineeRelationship}
+                        onChange={(e) => {
+                          setFormData((p) => ({ ...p, nomineeRelationship: e.target.value }));
+                          clearFieldError('nomineeRelationship');
+                        }}
+                        onBlur={() => handleTitleBlur('nomineeRelationship')}
+                        placeholder="e.g. Spouse, Son, Daughter, Brother"
+                        className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-xs focus:outline-none focus:border-[#0A2540] ${
+                          fieldErrors.nomineeRelationship ? 'border-red-500' : 'border-[#CBD5E1]'
+                        }`}
+                      />
+                      {fieldErrors.nomineeRelationship && (
+                        <p className="text-xs text-red-600 mt-1">{fieldErrors.nomineeRelationship}</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
               )}
-            </div>
-          </div>
+
+              {/* Section F — Review & Final Submission */}
+              <div className="bg-white border border-[#D8D8D2] rounded-sm p-5 sm:p-7 shadow-xs">
+                <div className="flex items-center gap-2.5 pb-4 mb-5 border-b border-[#E2E8F0]">
+                  <span className="w-7 h-7 rounded-full bg-[#0A2540] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                    {portalSettings.nomineeEnabled ? 'F' : 'E'}
+                  </span>
+                  <div>
+                    <h2 className="font-display text-lg font-bold text-[#0A2540]">Review & Submit Application</h2>
+                    <p className="text-xs text-[#64748B]">Confirm your details before submitting.</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xs p-4 sm:p-5 text-sm mb-6">
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 font-semibold text-[#0A2540]">
+                      <FiUser size={14} /> Basic Details
+                    </div>
+                    <p className="text-[#334155]">
+                      <span className="text-[#64748B]">Name:</span> {toTitleCase(formData.contactPerson) || '—'}
+                    </p>
+                    <p className="text-[#334155]">
+                      <span className="text-[#64748B]">Business:</span> {toTitleCase(formData.companyName) || 'Individual'}
+                    </p>
+                    <p className="text-[#334155]">
+                      <span className="text-[#64748B]">Vendor Type:</span> {formData.vendorType}
+                    </p>
+                    <p className="text-[#334155]">
+                      <span className="text-[#64748B]">Contact:</span> {formData.email || '—'} • {formData.phone || '—'}
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 font-semibold text-[#0A2540]">
+                      <FiMapPin size={14} /> Address & Identity
+                    </div>
+                    <p className="text-[#334155]">
+                      {[
+                        toTitleCase(formData.addressLine),
+                        toTitleCase(formData.city),
+                        toTitleCase(formData.state),
+                        formData.pinCode,
+                        toTitleCase(formData.country),
+                      ]
+                        .filter(Boolean)
+                        .join(', ') || '—'}
+                    </p>
+                    <p className="text-[#334155] flex items-center gap-1.5">
+                      <FiShield size={13} className="text-[#64748B]" />
+                      <span>Aadhaar: {aadhaarPreview} | PAN: {formData.panNumber || 'Not Provided'}</span>
+                    </p>
+                    {portalSettings.nomineeEnabled && (formData.nomineeName || formData.nomineeRelationship) && (
+                      <p className="text-[#334155] flex items-center gap-1.5">
+                        <FiUsers size={13} className="text-[#64748B]" />
+                        <span>
+                          Nominee: {toTitleCase(formData.nomineeName) || '—'} ({toTitleCase(formData.nomineeRelationship) || '—'})
+                        </span>
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="md:col-span-2 pt-3 border-t border-[#E2E8F0]">
+                    <div className="flex items-center gap-2 font-semibold text-[#0A2540] mb-2">
+                      <FiBriefcase size={14} /> Selected Services ({selectedDisciplineObjects.length})
+                    </div>
+                    {selectedDisciplineObjects.length === 0 ? (
+                      <p className="text-xs text-[#64748B]">No services selected yet.</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {selectedDisciplineObjects.map((d) => (
+                          <span
+                            key={d._id}
+                            className="px-2.5 py-1 text-xs font-medium bg-white border border-[#CBD5E1] rounded-xs text-[#0A2540]"
+                          >
+                            {d.name}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                  <p className="text-xs text-[#64748B]">
+                    Need assistance? Call us at <strong className="text-[#0A2540]">+91 8596911655</strong>
+                  </p>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="w-full sm:w-auto px-8 py-3.5 bg-[#0A2540] hover:bg-[#073660] disabled:opacity-60 text-white text-sm font-semibold rounded-xs transition-colors flex items-center justify-center gap-2"
+                  >
+                    {submitting && <FiLoader className="animate-spin" size={16} />}
+                    <span>{submitting ? 'Submitting Application...' : 'Submit Application'}</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          )}
         </div>
       </section>
-
-      {/* ── DARK CTA ── */}
-      <section className="py-20 bg-[#111822] text-white">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10 text-center flex flex-col items-center">
-          <span className="text-[11px] text-[#B9923B] uppercase font-bold tracking-widest block mb-4">Open Trade Empanelment</span>
-          <h2 className="font-display font-bold text-3xl sm:text-4xl lg:text-5xl tracking-tight text-white max-w-3xl mb-4">
-            Ready to join our verified trade network?
-          </h2>
-          <p className="text-base text-white/70 max-w-2xl mb-10 leading-relaxed">
-            Partner with an institutional contractor committed to prompt statutory settlements, safe environments, and lasting structural execution.
-          </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <a href="#empanelment-form" className="px-8 py-3.5 bg-[#B9923B] hover:bg-[#A6812F] text-white font-bold text-xs uppercase tracking-wider transition-colors shadow-lg rounded-sm">
-              Register for Empanelment →
-            </a>
-            <a href="mailto:vendors@neevevara.com" className="px-6 py-3.5 bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition-colors border border-white/20 rounded-sm">
-              Download Empanelment Charter
-            </a>
-          </div>
-          <div className="mt-14 pt-7 border-t border-white/10 flex flex-wrap items-center justify-center gap-6 text-xs font-bold text-white/50 uppercase tracking-wider">
-            <span>DESK: +91 8596911655</span>
-            <span>•</span>
-            <span>VENDORS@NEEVEVARA.COM</span>
-            <span>•</span>
-            <span>HQ: BHUBANESWAR, ODISHA</span>
-          </div>
-        </div>
-      </section>
-
     </div>
-  )
-}
+  );
+};
 
-export default Vendors
+export default Vendors;

@@ -1,6 +1,7 @@
-import React from 'react';
+import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import adminApi from '../../utils/adminApi';
+import BrandLogo from '../layout/BrandLogo';
 
 const NAV = [
   {
@@ -8,6 +9,7 @@ const NAV = [
     items: [
       { label: 'Overview',      path: '/admin',              icon: 'grid_view',            exact: true },
       { label: 'Home Page',     path: '/admin/home',          icon: 'home' },
+      { label: 'Pages & Navigation', path: '/admin/pages',    icon: 'web' },
       { label: 'Company Info',  path: '/admin/company',       icon: 'apartment' },
       { label: 'Services',      path: '/admin/services',      icon: 'home_repair_service' },
       { label: 'Projects',      path: '/admin/projects',      icon: 'architecture' },
@@ -49,6 +51,7 @@ const NAV = [
 
 const AdminLayout = () => {
   const navigate = useNavigate();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const adminUser = (() => {
     try { return JSON.parse(localStorage.getItem('admin_user') || '{}'); }
@@ -60,7 +63,7 @@ const AdminLayout = () => {
   const handleLogout = async () => {
     try {
       await adminApi.post('/auth/logout', {});
-    } catch (_) { /* still clear local state */ }
+    } catch { /* still clear local state */ }
     localStorage.removeItem('admin_authed');
     localStorage.removeItem('admin_token');
     localStorage.removeItem('admin_user');
@@ -68,22 +71,35 @@ const AdminLayout = () => {
   };
 
   return (
-    <div className="min-h-screen flex bg-surface-white font-sans text-graphite antialiased">
+    <div className="min-h-screen flex bg-surface-white font-sans text-graphite antialiased overflow-x-clip">
+
+      {/* Mobile Drawer Backdrop */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-graphite/50 z-40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
 
       {/* ── SIDEBAR ──────────────────────────────────────────── */}
-      <aside className="fixed inset-y-0 left-0 w-60 bg-white border-r border-border-neutral flex flex-col z-50 shadow-sm">
+      <aside
+        className={`fixed inset-y-0 left-0 w-64 lg:w-60 bg-white border-r border-border-neutral flex flex-col z-50 shadow-sm transition-transform duration-200 lg:translate-x-0 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
 
         {/* Logo */}
-        <div className="h-14 px-5 flex items-center gap-3 border-b border-border-neutral shrink-0">
-          <img
-            src="/neevevara-logo.png"
-            alt="Neevevera"
-            className="w-7 h-7 rounded-sm object-cover"
-            onError={e => { e.target.style.display = 'none'; }}
-          />
-          <span className="font-display text-sm font-bold text-graphite uppercase tracking-tight">
-            Neevevera CMS
-          </span>
+        <div className="h-14 px-4 flex items-center justify-between gap-2 border-b border-border-neutral shrink-0">
+          <BrandLogo variant="compact" />
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            className="lg:hidden p-1 text-soft-grey hover:text-graphite"
+            aria-label="Close sidebar"
+          >
+            <span className="material-symbols-outlined text-[20px]">close</span>
+          </button>
         </div>
 
         {/* Nav */}
@@ -99,6 +115,7 @@ const AdminLayout = () => {
                     <NavLink
                       to={item.path}
                       end={item.exact}
+                      onClick={() => setSidebarOpen(false)}
                       className={({ isActive }) =>
                         `flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-sm transition-colors ${
                           isActive
@@ -139,22 +156,32 @@ const AdminLayout = () => {
       </aside>
 
       {/* ── MAIN ─────────────────────────────────────────────── */}
-      <div className="pl-60 flex flex-col w-full min-h-screen">
+      <div className="lg:pl-60 flex flex-col w-full min-w-0 min-h-screen">
 
         {/* Top bar */}
-        <header className="sticky top-0 h-14 bg-white border-b border-border-neutral z-40 flex items-center justify-between px-8">
-          <span className="text-[11px] font-bold uppercase tracking-widest text-soft-grey font-display">
-            Admin Console
-          </span>
-          <div className="text-right">
-            <span className="text-sm text-graphite font-medium block">{displayName}</span>
-            <span className="text-xs text-soft-grey capitalize">{adminUser.role || 'admin'}</span>
+        <header className="sticky top-0 h-14 bg-white border-b border-border-neutral z-30 flex items-center justify-between px-4 sm:px-6 lg:px-8 gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-1.5 -ml-1.5 rounded-sm border border-border-neutral text-graphite hover:bg-surface-warm"
+              aria-label="Open navigation menu"
+            >
+              <span className="material-symbols-outlined text-[20px]">menu</span>
+            </button>
+            <span className="text-[11px] font-bold uppercase tracking-widest text-soft-grey font-display truncate">
+              Admin Console
+            </span>
+          </div>
+          <div className="text-right shrink-0">
+            <span className="text-xs sm:text-sm text-graphite font-medium block truncate max-w-[140px] sm:max-w-none">{displayName}</span>
+            <span className="text-[11px] text-soft-grey capitalize">{adminUser.role || 'admin'}</span>
           </div>
         </header>
 
         {/* Page content */}
-        <main className="flex-1 p-8">
-          <div className="max-w-5xl mx-auto w-full">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 min-w-0">
+          <div className="max-w-5xl mx-auto w-full min-w-0">
             <Outlet />
           </div>
         </main>

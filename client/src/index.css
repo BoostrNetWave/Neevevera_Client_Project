@@ -1,4 +1,4 @@
-/* ── Neevevera Design System Global Styles ── */
+/* ── Neevevara Design System Global Styles ── */
 *, *::before, *::after {
   box-sizing: border-box;
 }
@@ -10,6 +10,11 @@ html, body {
   background-color: #FAF9F6;
   color: #171717;
   scroll-behavior: smooth;
+  overflow-x: clip;
+}
+
+img, video, iframe {
+  max-width: 100%;
 }
 
 .font-display {

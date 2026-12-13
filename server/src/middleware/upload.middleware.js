@@ -91,7 +91,7 @@ export async function uploadToCloudinary(buffer, context, originalname, maxRetri
         contentType: 'application/octet-stream',
       });
       form.append('upload_preset', UPLOAD_PRESET);
-      form.append('tags',          `neevevera,${context}`);
+      form.append('tags',          `neevevara,${context}`);
 
       const url = `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`;
       const res = await axios.post(url, form, {
@@ -119,7 +119,7 @@ export async function uploadToCloudinary(buffer, context, originalname, maxRetri
 export function generateSignedUpload(context) {
   if (!UPLOAD_CONTEXTS[context]) throw new Error(`Unknown upload context: ${context}`);
   const timestamp = Math.round(Date.now() / 1000);
-  const folder    = `neevevera/${context}`;
+  const folder    = `neevevara/${context}`;
   const params    = { timestamp, folder };
   const signature = cloudinary.utils.api_sign_request(params, process.env.CLOUDINARY_API_SECRET);
   return {

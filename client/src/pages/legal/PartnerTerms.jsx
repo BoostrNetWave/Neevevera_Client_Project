@@ -1,15 +1,16 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
+import { COMPANY_INFO } from '../../utils/companyInfo';
 
 export default function PartnerTerms() {
   return (
     <>
       <Helmet>
-        <title>Partner &amp; Associate Terms | Neevevera Private Limited</title>
+        <title>Partner &amp; Associate Terms | Neevevara Private Limited</title>
         <meta
           name="description"
-          content="Review the terms and engagement principles for marketing associates, technical partners, and channel affiliates of Neevevera Private Limited."
+          content="Review the terms and engagement principles for marketing associates, technical partners, and channel affiliates of Neevevara Private Limited."
         />
       </Helmet>
 
@@ -29,7 +30,7 @@ export default function PartnerTerms() {
               <strong className="font-bold block uppercase tracking-wider text-[11px] text-amber-800 mb-0.5">
                 [Draft for Legal &amp; Management Review]
               </strong>
-              These Associate Terms outline the relationship framework between Neevevera Private Limited and external business partners, referral associates, and freelance technical professionals. This document is under active corporate counsel review.
+              These Associate Terms outline the relationship framework between Neevevara Private Limited and external business partners, referral associates, and freelance technical professionals. This document is under active corporate counsel review.
             </div>
           </div>
 
@@ -64,12 +65,12 @@ export default function PartnerTerms() {
                 Nature of the Relationship
               </h2>
               <p>
-                The relationship between <strong>Neevevera Private Limited</strong> and any registered marketing partner, channel associate, or freelance professional is strictly that of an <strong>independent principal-to-principal contractor</strong>.
+                The relationship between <strong>Neevevara Private Limited</strong> and any registered marketing partner, channel associate, or freelance professional is strictly that of an <strong>independent principal-to-principal contractor</strong>.
               </p>
               <ul className="list-disc pl-5 space-y-1 text-soft-grey">
                 <li>No partnership, joint venture, employment, or employer-employee relationship is created.</li>
                 <li>Partners are not eligible for statutory employee benefits, insurance, or company retiral schemes.</li>
-                <li>Partners must never describe themselves as employees, corporate executives, or authorized signing authorities of Neevevera.</li>
+                <li>Partners must never describe themselves as employees, corporate executives, or authorized signing authorities of Neevevara.</li>
               </ul>
             </section>
 
@@ -85,10 +86,10 @@ export default function PartnerTerms() {
                 </p>
                 <ul className="list-disc pl-5 space-y-1 text-xs text-soft-grey">
                   <li>
-                    <strong>No Contractual Commitment:</strong> Partners possess no authority to enter into agreements, sign construction bids, issue price guarantees, or waive contractual conditions on behalf of Neevevera.
+                    <strong>No Contractual Commitment:</strong> Partners possess no authority to enter into agreements, sign construction bids, issue price guarantees, or waive contractual conditions on behalf of Neevevara.
                   </li>
                   <li>
-                    <strong>Strictly Zero Cash Handling:</strong> Partners are strictly prohibited from receiving cash, un-crossed cheques, or personal account transfers from prospective clients. All project payments and booking tokens must be paid directly to Neevevera Private Limited&rsquo;s official bank accounts or authorized Razorpay gateway.
+                    <strong>Strictly Zero Cash Handling:</strong> Partners are strictly prohibited from receiving cash, un-crossed cheques, or personal account transfers from prospective clients. All project payments and booking tokens must be paid directly to Neevevara Private Limited&rsquo;s official bank accounts or authorized Razorpay gateway.
                   </li>
                 </ul>
               </div>
@@ -104,13 +105,13 @@ export default function PartnerTerms() {
                 Any future commission, incentive rate, or referral allowance will take effect only upon:
               </p>
               <ol className="list-decimal pl-5 space-y-1.5 text-soft-grey">
-                <li>Formal written agreement executed between Neevevera Private Limited and the partner.</li>
+                <li>Formal written agreement executed between Neevevara Private Limited and the partner.</li>
                 <li>Submission and verification of valid Indian tax credentials (Permanent Account Number - PAN, GSTIN if applicable).</li>
                 <li>Statutory compliance with Tax Deducted at Source (TDS) under Section 194H / 194J of the Income Tax Act, 1961.</li>
                 <li>Actual realization of milestones and contract clearance by the client.</li>
               </ol>
               <p className="text-xs text-soft-grey italic">
-                Neevevera reserves the absolute discretion to approve, adjust, or reject referral submissions based on company lead qualification criteria.
+                Neevevara reserves the absolute discretion to approve, adjust, or reject referral submissions based on company lead qualification criteria.
               </p>
             </section>
 
@@ -143,7 +144,7 @@ export default function PartnerTerms() {
                 Termination &amp; Legal Jurisdiction
               </h2>
               <p>
-                Neevevera Private Limited reserves the unilateral right to revoke partner accreditation or terminate technical collaborations immediately in the event of ethical breaches, unauthorized financial collections, or misrepresentation.
+                Neevevara Private Limited reserves the unilateral right to revoke partner accreditation or terminate technical collaborations immediately in the event of ethical breaches, unauthorized financial collections, or misrepresentation.
               </p>
               <p>
                 These terms are governed exclusively by the laws of India and subject to the jurisdiction of the competent courts in <strong>Cuttack and Bhubaneswar, Odisha</strong>.
@@ -154,7 +155,7 @@ export default function PartnerTerms() {
             <section className="mt-8 p-6 rounded-2xl bg-surface-warm border border-border-neutral text-xs text-soft-grey space-y-1">
               <h3 className="font-bold text-graphite text-sm">Channel Partner &amp; Corporate Collaborations Desk</h3>
               <p>Email: <a href="mailto:partners@neevevara.com" className="text-brand-blue hover:underline">partners@neevevara.com</a> &bull; General Office: <a href="mailto:info@neevevara.com" className="text-brand-blue hover:underline">info@neevevara.com</a></p>
-              <p>Headquarters: Sector 9, CDA Industrial Estate, Cuttack, Odisha – 753014</p>
+              <p>Headquarters: {COMPANY_INFO.hq.fullAddress}</p>
             </section>
 
           </div>

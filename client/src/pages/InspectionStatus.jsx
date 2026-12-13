@@ -85,10 +85,10 @@ export default function InspectionStatus() {
   return (
     <>
       <Helmet>
-        <title>Inspection Visit Status &amp; Receipt | Neevevera Private Limited</title>
+        <title>Inspection Visit Status &amp; Receipt | Neevevara Private Limited</title>
         <meta
           name="description"
-          content="Track the real-time status of your Neevevera site inspection appointment, engineer assignment, and download receipt."
+          content="Track the real-time status of your Neevevara site inspection appointment, engineer assignment, and download receipt."
         />
       </Helmet>
 
@@ -222,31 +222,31 @@ export default function InspectionStatus() {
 
               {/* Step Progress Tracker */}
               {booking.bookingStatus !== 'cancelled' && (
-                <div className="p-6 sm:p-8 border-b border-border-neutral bg-white">
+                <div className="p-4 sm:p-8 border-b border-border-neutral bg-white">
                   <h3 className="text-xs font-bold text-soft-grey uppercase tracking-wider mb-6">
                     Inspection Progress Milestones
                   </h3>
-                  <div className="relative flex items-center justify-between">
+                  <div className="relative grid grid-cols-4 gap-1 sm:gap-3 items-start">
                     {/* Background Progress Bar */}
-                    <div className="absolute left-6 right-6 top-1/2 -translate-y-1/2 h-1 bg-gray-200 -z-0"></div>
+                    <div className="absolute left-[12%] right-[12%] top-4 sm:top-5 h-1 bg-gray-200 z-0"></div>
 
-                    {STATUS_STEPS.map((step, idx) => {
+                    {STATUS_STEPS.map((step) => {
                       const stepState = getStepStatus(step.key);
                       const isComplete = stepState === 'completed';
 
                       return (
-                        <div key={step.key} className="relative z-10 flex flex-col items-center text-center">
+                        <div key={step.key} className="relative z-10 flex flex-col items-center text-center min-w-0">
                           <div
-                            className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
+                            className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-all ${
                               isComplete
                                 ? 'bg-brand-blue text-white ring-4 ring-brand-blue/10 shadow-sm'
                                 : 'bg-gray-100 text-gray-400 border border-gray-300'
                             }`}
                           >
-                            <span className="material-symbols-outlined text-lg">{step.icon}</span>
+                            <span className="material-symbols-outlined text-base sm:text-lg">{step.icon}</span>
                           </div>
                           <span
-                            className={`mt-2 text-[11px] font-semibold max-w-[70px] leading-tight ${
+                            className={`mt-2 text-[10px] sm:text-[11px] font-semibold leading-tight px-0.5 break-words ${
                               isComplete ? 'text-graphite' : 'text-gray-400'
                             }`}
                           >
@@ -260,7 +260,7 @@ export default function InspectionStatus() {
               )}
 
               {/* Inspection Details Grid */}
-              <div className="p-6 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="p-4 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
                 
                 {/* Appointment Schedule */}
                 <div className="p-5 rounded-2xl bg-surface-warm/40 border border-border-neutral">
