@@ -15,6 +15,13 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      RELEASE_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -35,6 +42,7 @@ jobs:
         run: |
           npm ci
           npm run build
+          test -f dist/index.html
 
       - name: Validate backend
         working-directory: server
@@ -48,27 +56,314 @@ jobs:
 
       - name: Package release
         run: |
-          tar -czf /tmp/neevevera-deploy.tar.gz \
-            --exclude=node_modules \
-            --exclude=.env \
-            --exclude='.env.*' \
-            --exclude=.git \
-            client server
+          set -Eeuo pipefail
+          umask 077
+          ARCHIVE="$RUNNER_TEMP/neevevera-$RELEASE_ID.tar.gz"
 
-      - name: Upload release with SSH password
+          tar -czf "$ARCHIVE" \
+            --exclude='node_modules' \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='.git' \
+            client/dist server
+
+          test -s "$ARCHIVE"
+          sha256sum "$ARCHIVE" | awk '{ print $1 }' > "$ARCHIVE.sha256"
+          ls -lh "$ARCHIVE"
+
+      - name: Production disk preflight and upload
         env:
           SSHPASS: ${{ secrets.SERVER_PASSWORD }}
           HOST: ${{ secrets.SERVER_HOST }}
           USERNAME: ${{ secrets.SERVER_USER }}
         run: |
-          sshpass -e scp \
+          set -Eeuo pipefail
+          BASE=/var/www/neevevera-cicd
+          ARCHIVE="$RUNNER_TEMP/neevevera-$RELEASE_ID.tar.gz"
+
+          SSH_OPTS=(
+            -o StrictHostKeyChecking=accept-new
+            -o PreferredAuthentications=password
+            -o PubkeyAuthentication=no
+            -o ConnectTimeout=15
+            -o ServerAliveInterval=15
+            -o ServerAliveCountMax=3
+          )
+
+          # Fail before upload if the production server lacks space.
+          sshpass -e ssh "${SSH_OPTS[@]}" "$USERNAME@$HOST" 'bash -se' <<'REMOTE'
+          set -Eeuo pipefail
+          umask 077
+          APP=/var/www/Neevevera_Client_Project
+          BASE=/var/www/neevevera-cicd
+          MIN_FREE_KIB=2097152  # 2 GiB
+
+          mkdir -p "$BASE/releases" "$BASE/backups" "$BASE/staging"
+          test -f "$APP/server/.env"
+          test -f "$APP/client/dist/index.html"
+          test -f "$APP/server/server.js"
+          test -w "$APP/server"
+          test -w "$APP/client/dist"
+          for cmd in node npm tar rsync curl sha256sum flock systemctl; do
+            command -v "$cmd" >/dev/null
+          done
+
+          df -h "$BASE" "$APP"
+          df -i "$BASE" "$APP"
+          for path in "$BASE" "$APP"; do
+            available=$(df -Pk "$path" | awk 'NR==2 {print $4}')
+            if (( available < MIN_FREE_KIB )); then
+              echo "ERROR: $path has only $available KiB free; need at least $MIN_FREE_KIB KiB."
+              echo 'Clean old backups or expand the disk before deploying.'
+              exit 1
+            fi
+          done
+
+          test -w "$BASE/releases"
+          test -w "$BASE/backups"
+          test -w "$BASE/staging"
+          echo 'Production disk preflight passed.'
+          node --version
+          npm --version
+          REMOTE
+
+          # Partial transfers never use the final archive name.
+          if ! sshpass -e scp "${SSH_OPTS[@]}" \
+            "$ARCHIVE" \
+            "$USERNAME@$HOST:$BASE/releases/neevevera-$RELEASE_ID.tar.gz.part"; then
+            sshpass -e ssh "${SSH_OPTS[@]}" "$USERNAME@$HOST" \
+              "rm -f -- '$BASE/releases/neevevera-$RELEASE_ID.tar.gz.part'" || true
+            exit 1
+          fi
+
+      - name: Deploy to production with rollback
+        env:
+          SSHPASS: ${{ secrets.SERVER_PASSWORD }}
+          HOST: ${{ secrets.SERVER_HOST }}
+          USERNAME: ${{ secrets.SERVER_USER }}
+        run: |
+          set -Eeuo pipefail
+          SHA256=$(cat "$RUNNER_TEMP/neevevera-$RELEASE_ID.tar.gz.sha256")
+
+          sshpass -e ssh \
             -o StrictHostKeyChecking=accept-new \
             -o PreferredAuthentications=password \
             -o PubkeyAuthentication=no \
-            /tmp/neevevera-deploy.tar.gz \
-            "$USERNAME@$HOST:/tmp/neevevera-deploy.tar.gz"
+            -o ConnectTimeout=15 \
+            -o ServerAliveInterval=15 \
+            -o ServerAliveCountMax=3 \
+            "$USERNAME@$HOST" "bash -se -- '$RELEASE_ID' '$SHA256'" <<'REMOTE'
+          set -Eeuo pipefail
+          umask 077
 
-      - name: Deploy to production
+          RELEASE_ID=$1
+          EXPECTED_SHA=$2
+          [[ "$RELEASE_ID" =~ ^[0-9]+-[0-9]+$ ]]
+          [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{64}$ ]]
+
+          APP=/var/www/Neevevera_Client_Project
+          BASE=/var/www/neevevera-cicd
+          STAGE="$BASE/staging/$RELEASE_ID"
+          ARCHIVE="$BASE/releases/neevevera-$RELEASE_ID.tar.gz"
+          BACKUP="$BASE/backups/$(date +%Y%m%d_%H%M%S)-$RELEASE_ID"
+          SERVICE=neevevera.service
+          LOCAL_HEALTH=http://127.0.0.1:5000/api/health
+          PUBLIC_HEALTH=https://neevevara.com/api/health
+          RESERVE_KIB=524288  # 512 MiB
+
+          # Exclude production environment files from deploy and rollback.
+          # Add any other app-specific persistent directories here before use.
+          SERVER_FILTERS=(--exclude='.env' --exclude='.env.*')
+          rollback_required=false
+
+          # Prevent overlapping deployments on this server.
+          exec 9>"$BASE/deploy.lock"
+          if ! flock -n 9; then
+            echo 'ERROR: Another deployment is running.'
+            exit 1
+          fi
+
+          http_healthy() {
+            local status
+            status=$(curl -fsS --connect-timeout 5 --max-time 10 \
+              -o /dev/null -w '%{http_code}' "$1") || return 1
+            [[ "$status" == 2[0-9][0-9] ]]
+          }
+
+          wait_for_health() {
+            local i
+            for i in $(seq 1 20); do
+              if systemctl is-active --quiet "$SERVICE" &&
+                 http_healthy "$LOCAL_HEALTH" &&
+                 http_healthy "$PUBLIC_HEALTH"; then
+                echo 'Local and public health checks passed.'
+                return 0
+              fi
+              echo "Waiting for application health ($i/20)..."
+              sleep 3
+            done
+            return 1
+          }
+
+          rollback() {
+            echo "ERROR: Deployment failed. Restoring $BACKUP"
+            if [[ ! -f "$BACKUP/ready" ||
+                  ! -f "$BACKUP/dist/index.html" ||
+                  ! -f "$BACKUP/server/server.js" ]]; then
+              echo 'ERROR: Rollback backup is missing or incomplete.'
+              return 1
+            fi
+
+            systemctl stop "$SERVICE" || return 1
+            rsync -a --delete "$BACKUP/dist/" "$APP/client/dist/" || return 1
+            rsync -a --delete "${SERVER_FILTERS[@]}" \
+              "$BACKUP/server/" "$APP/server/" || return 1
+            systemctl restart "$SERVICE" || return 1
+            wait_for_health || return 1
+            echo 'Rollback completed and health checks passed.'
+          }
+
+          on_exit() {
+            local rc=$?
+            trap - EXIT HUP INT TERM
+            set +e
+
+            if (( rc != 0 )) && [[ "$rollback_required" == true ]]; then
+              if ! rollback; then
+                echo "CRITICAL: Automatic rollback failed. Inspect $BACKUP and $SERVICE immediately."
+                echo "Review the service logs directly on the production server."
+              fi
+            fi
+
+            # Only clean this run's artifacts, never another run or the live app.
+            rm -rf -- "$STAGE" || echo 'WARNING: Staging cleanup failed.'
+            rm -f -- "$ARCHIVE" "$ARCHIVE.part" || echo 'WARNING: Archive cleanup failed.'
+            # Keep ready backups even when deployment or rollback fails.
+            if [[ ! -f "$BACKUP/ready" ]]; then
+              rm -rf -- "$BACKUP" || echo 'WARNING: Incomplete backup cleanup failed.'
+            fi
+            df -h "$BASE" "$APP" || true
+            exit "$rc"
+          }
+
+          trap on_exit EXIT
+          trap 'exit 129' HUP
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
+
+          test -f "$APP/server/.env"
+          test -f "$APP/client/dist/index.html"
+          test -f "$APP/server/server.js"
+          test -s "$ARCHIVE.part"
+
+          printf '%s  %s\n' "$EXPECTED_SHA" "$ARCHIVE.part" | sha256sum -c -
+          mv -- "$ARCHIVE.part" "$ARCHIVE"
+
+          # Check space again before extracting or installing dependencies.
+          available=$(df -Pk "$BASE" | awk 'NR==2 {print $4}')
+          if (( available < 2097152 )); then
+            echo 'ERROR: Less than 2 GiB free before staging.'
+            exit 1
+          fi
+
+          mkdir "$STAGE"
+          tar --no-same-owner -xzf "$ARCHIVE" -C "$STAGE"
+          rm -f -- "$ARCHIVE"
+          test -f "$STAGE/client/dist/index.html"
+          test -f "$STAGE/server/server.js"
+          test -f "$STAGE/server/package-lock.json"
+
+          cd "$STAGE/server"
+          # Runtime dependencies must remain readable by the service user.
+          umask 022
+          npm ci --omit=dev --no-audit --no-fund
+          node --check server.js
+          node --check src/app.js
+          cd "$BASE"
+          umask 077
+
+          # Conservative second space check: full backup + deploy copy + reserve.
+          backup_kib=$(du -sk "$APP/server" "$APP/client/dist" | awk '{s+=$1} END {print s}')
+          deploy_kib=$(du -sk "$STAGE/server" "$STAGE/client/dist" | awk '{s+=$1} END {print s}')
+          required_kib=$((backup_kib + deploy_kib + RESERVE_KIB))
+
+          for path in "$BASE" "$APP"; do
+            available=$(df -Pk "$path" | awk 'NR==2 {print $4}')
+            if (( available < required_kib )); then
+              echo "ERROR: Need $required_kib KiB free for backup, deployment and reserve; only $available KiB on $path."
+              exit 1
+            fi
+          done
+
+          # Snapshot the active version before any production change.
+          mkdir "$BACKUP"
+          mkdir "$BACKUP/dist" "$BACKUP/server"
+          rsync -a "$APP/client/dist/" "$BACKUP/dist/"
+          rsync -a "${SERVER_FILTERS[@]}" "$APP/server/" "$BACKUP/server/"
+          test -f "$BACKUP/dist/index.html"
+          test -f "$BACKUP/server/server.js"
+          touch "$BACKUP/ready"
+
+          # From here, any failure triggers rollback.
+          rollback_required=true
+          systemctl stop "$SERVICE"
+          rsync -a --delete "$STAGE/client/dist/" "$APP/client/dist/"
+          rsync -a --delete "${SERVER_FILTERS[@]}" \
+            "$STAGE/server/" "$APP/server/"
+          test -f "$APP/server/.env"
+          systemctl restart "$SERVICE"
+
+          if ! wait_for_health; then
+            echo 'ERROR: New release failed health checks.'
+            exit 1
+          fi
+
+          # Commit deployment only after local and public checks succeed.
+          rollback_required=false
+          echo 'Deployment successful.'
+
+          # Only prune complete, verified, timestamp-named rollback snapshots.
+          # Leave initial/manual and incomplete historical backups untouched.
+          prune_backups() {
+            local name candidate kept=0
+            while IFS= read -r name; do
+              [[ "$name" =~ ^[0-9]{8}_[0-9]{6}-[0-9]+(-[0-9]+)?$ ]] || continue
+              candidate="$BASE/backups/$name"
+              [[ ! -L "$candidate" && -f "$candidate/ready" &&
+                 -f "$candidate/dist/index.html" &&
+                 -f "$candidate/server/server.js" ]] || continue
+
+              if (( kept < 2 )); then
+                kept=$((kept + 1))
+                echo "Retaining backup: $name"
+              else
+                echo "Removing old completed backup: $name"
+                rm -rf -- "$candidate" || return 1
+              fi
+            done < <(find "$BASE/backups" -mindepth 1 -maxdepth 1 -type d \
+                       -printf '%f\n' | LC_ALL=C sort -r)
+          }
+
+          prune_backups || echo 'WARNING: Backup retention cleanup failed.'
+          REMOTE
+
+      - name: Verify website from GitHub runner
+        run: |
+          set -Eeuo pipefail
+          for i in $(seq 1 5); do
+            if status=$(curl -fsS --connect-timeout 5 --max-time 10 \
+              -o /dev/null -w '%{http_code}' https://neevevara.com/api/health) &&
+              [[ "$status" == 2[0-9][0-9] ]]; then
+              echo "Production health check passed (HTTP $status)."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'ERROR: External verification failed after server-side deployment verification.'
+          exit 1
+
+      - name: Clean release archive on failure
+        if: failure()
         env:
           SSHPASS: ${{ secrets.SERVER_PASSWORD }}
           HOST: ${{ secrets.SERVER_HOST }}
@@ -78,53 +373,7 @@ jobs:
             -o StrictHostKeyChecking=accept-new \
             -o PreferredAuthentications=password \
             -o PubkeyAuthentication=no \
-            "$USERNAME@$HOST" 'bash -se' <<'REMOTE'
-          set -Eeuo pipefail
-          APP=/var/www/Neevevera_Client_Project
-          BASE=/var/www/neevevera-cicd
-          STAGE="$BASE/staging"
-          BACKUP="$BASE/backups/$(date +%Y%m%d_%H%M%S)-$$"
-          mkdir -p "$BASE/backups" "$STAGE" "$BACKUP"
-          rm -rf "$STAGE"
-          mkdir -p "$STAGE"
-          tar -xzf /tmp/neevevera-deploy.tar.gz -C "$STAGE"
-          rm -f /tmp/neevevera-deploy.tar.gz
-          test -f "$APP/server/.env"
-          test -f "$APP/client/dist/index.html"
-          cd "$STAGE/server"
-          npm ci --omit=dev
-          cp -a "$APP/client/dist" "$BACKUP/dist"
-          cp -a "$APP/server" "$BACKUP/server"
-          touch "$BACKUP/ready"
-          rollback() {
-            echo 'Deployment failed; restoring previous application'
-            if [ -f "$BACKUP/ready" ]; then
-              rsync -a --delete "$BACKUP/dist/" "$APP/client/dist/"
-              rsync -a --delete --exclude='.env' "$BACKUP/server/" "$APP/server/"
-              systemctl restart neevevera.service || true
-            fi
-          }
-          trap rollback ERR
-          rsync -a --delete "$STAGE/client/dist/" "$APP/client/dist/"
-          rsync -a --delete --exclude='.env' "$STAGE/server/" "$APP/server/"
-          systemctl restart neevevera.service
-          healthy=false
-          for i in $(seq 1 20); do
-            if curl -fsS http://127.0.0.1:5000/api/health >/dev/null; then
-              healthy=true
-              break
-            fi
-            sleep 3
-          done
-          if [ "$healthy" != true ]; then
-            echo 'Backend health check failed'
-            false
-          fi
-          trap - ERR
-          rm -rf "$STAGE"
-          echo 'Deployment successful'
-          REMOTE
-
-      - name: Verify website
-        run: |
-          curl --fail --silent --show-error https://neevevara.com/api/health
+            -o ConnectTimeout=15 \
+            "$USERNAME@$HOST" \
+            "rm -f -- '/var/www/neevevera-cicd/releases/neevevera-$RELEASE_ID.tar.gz.part'" \
+            || echo 'WARNING: Remote partial archive cleanup failed.'
