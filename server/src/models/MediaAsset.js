@@ -18,7 +18,20 @@ const mediaAssetSchema = new mongoose.Schema(
 
     context: {
       type: String,
-      enum: ['serviceImage', 'projectImage', 'teamPhoto', 'galleryMedia', 'galleryVideo', 'resume', 'supportingDoc', 'vendorDocument'],
+      enum: [
+        'serviceImage',
+        'projectImage',
+        'teamPhoto',
+        'galleryMedia',
+        'galleryVideo',
+        'resume',
+        'supportingDoc',
+        'vendorDocument',
+        'tenderDocument',
+        'projectDocument',
+        'paymentReceipt',
+        'customerDocument',
+      ],
       required: true,
     },
 

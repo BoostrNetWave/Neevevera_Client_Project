@@ -4,6 +4,7 @@ import multer from 'multer';
 import {
   searchPublicDsrItems,
   getPublicDsrItems,
+  getPublicCalculatorConfig,
   calculateEstimate,
   submitQuotationEnquiry,
   getAdminDsrItems,
@@ -71,6 +72,7 @@ export const dsrImportLimiter = rateLimit({
 // ── Public Routes (Zero Raw DSR Rates Exposed) ────────────────
 router.get('/search', searchPublicDsrItems);
 router.get('/public', getPublicDsrItems);
+router.get('/calculator-config', getPublicCalculatorConfig);
 router.post('/estimate', dsrEstimateLimiter, calculateEstimate);
 router.post('/quotation', dsrQuotationLimiter, submitQuotationEnquiry);
 

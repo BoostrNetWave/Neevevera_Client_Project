@@ -1,11 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import adminApi from '../../utils/adminApi';
 import {
   FiCheck,
   FiX,
-  FiSlash,
   FiDownload,
-  FiShare2,
   FiSearch,
   FiFilter,
   FiRefreshCw,
@@ -14,7 +12,6 @@ import {
   FiInbox,
   FiCheckCircle,
   FiAlertCircle,
-  FiCalendar,
   FiCopy,
   FiEye,
 } from 'react-icons/fi';
@@ -144,9 +141,6 @@ export default function MarketingPartners() {
   const fetchIncentives = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await adminApi.get('/partners/admin/settings');
-      // For list of all incentives, we can query partners detail or export
-      // Let's load active partners to assemble ledgers
       const pRes = await adminApi.get('/partners/admin');
       if (pRes.data?.success) {
         // Collect from details
@@ -155,7 +149,9 @@ export default function MarketingPartners() {
           try {
             const det = await adminApi.get(`/partners/admin/${p._id}`);
             if (det.data?.incentives) list.push(...det.data.incentives);
-          } catch (_) {}
+          } catch {
+            // Skip unavailable partner incentive detail
+          }
         }
         setIncentives(list);
       }
@@ -179,7 +175,7 @@ export default function MarketingPartners() {
           termsNotice: res.data.settings.termsNotice || '',
         });
       }
-    } catch (err) {
+    } catch {
       setSettingsError('Failed to load programme settings.');
     } finally {
       setSettingsLoading(false);

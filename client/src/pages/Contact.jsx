@@ -2,10 +2,11 @@ import { useSearchParams, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Helmet } from 'react-helmet-async'
 import { FiArrowRight } from 'react-icons/fi'
-import { COMPANY_INFO } from '../utils/companyInfo'
+import { useCompanyInfo } from '../context/CompanyContextStore'
 
 const Contact = () => {
   const { t } = useTranslation('common')
+  const { company } = useCompanyInfo()
   const [searchParams] = useSearchParams()
   const serviceParam = (searchParams.get('service') || '').trim()
   const moduleParam = (searchParams.get('module') || '').trim()
@@ -36,7 +37,7 @@ const Contact = () => {
           </p>
           <div className="mt-4 inline-flex flex-wrap items-center gap-2 px-3.5 py-2 bg-white border border-[#D8D8D2] rounded-lg text-xs text-[#111822]">
             <span className="font-semibold text-[#07558F]">Call Timings:</span>
-            <span>{COMPANY_INFO.supportHours}</span>
+            <span>{company.supportHours}</span>
           </div>
         </div>
       </section>
@@ -50,25 +51,33 @@ const Contact = () => {
             <div className="border border-[#D8D8D2] bg-[#FAF9F6] p-5 sm:p-6 space-y-3 flex flex-col justify-between">
               <div className="space-y-3">
                 <div className="text-[10px] font-medium font-bold tracking-widest uppercase text-[#07558F]">
-                  {COMPANY_INFO.hq.label}
+                  {company.hq.label}
                 </div>
                 <h3 className="font-display text-lg font-bold text-[#111822]">
-                  {COMPANY_INFO.hq.title}
+                  {company.hq.title}
                 </h3>
                 <div className="text-xs text-[#444440] font-medium space-y-1">
-                  <div>{COMPANY_INFO.hq.addressLine1}</div>
-                  <div>{COMPANY_INFO.hq.addressLine2}</div>
-                  <div>{COMPANY_INFO.hq.cityLine}</div>
+                  <div>{company.hq.addressLine1}</div>
+                  {company.hq.addressLine2 && <div>{company.hq.addressLine2}</div>}
+                  <div>{company.hq.cityLine}</div>
                 </div>
               </div>
               <div className="pt-2 border-t border-[#E5E3DC] space-y-1 text-xs font-medium">
-                <div><span className="text-[#6B6B67]">Phone:</span> <a href="tel:+918596911655" className="font-bold text-[#111822] hover:underline">+91 8596911655</a>, <a href="tel:06744110763" className="font-bold text-[#111822] hover:underline">0674-4110763</a></div>
-                <div><span className="text-[#6B6B67]">Email:</span> <a href={`mailto:${COMPANY_INFO.hq.email}`} className="font-bold text-[#07558F] hover:underline">{COMPANY_INFO.hq.email}</a></div>
-                <div><a href={COMPANY_INFO.hq.directionsUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-[#07558F] font-bold hover:underline pt-0.5">Get Directions →</a></div>
+                <div>
+                  <span className="text-[#6B6B67]">Phone:</span>{' '}
+                  {(company.hq.phones || []).map((ph, i) => (
+                    <span key={`${ph}-${i}`}>
+                      {i > 0 ? ', ' : ''}
+                      <a href={`tel:${ph.replace(/\s+/g, '')}`} className="font-bold text-[#111822] hover:underline">{ph}</a>
+                    </span>
+                  ))}
+                </div>
+                <div><span className="text-[#6B6B67]">Email:</span> <a href={`mailto:${company.hq.email}`} className="font-bold text-[#07558F] hover:underline">{company.hq.email}</a></div>
+                <div><a href={company.hq.directionsUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-[#07558F] font-bold hover:underline pt-0.5">Get Directions →</a></div>
               </div>
             </div>
 
-            {COMPANY_INFO.branches.map((branch) => (
+            {company.branches.map((branch) => (
               <div key={branch.id} className="border border-[#D8D8D2] bg-[#FAF9F6] p-5 sm:p-6 space-y-3 flex flex-col justify-between">
                 <div className="space-y-3">
                   <div className={`text-[10px] font-medium font-bold tracking-widest uppercase ${branch.accentClass}`}>
@@ -84,8 +93,8 @@ const Contact = () => {
                   </div>
                 </div>
                 <div className="pt-2 border-t border-[#E5E3DC] space-y-1 text-xs font-medium">
-                  {branch.phones.map((p) => (
-                    <div key={p.value}>
+                  {(branch.phones || []).map((p, idx) => (
+                    <div key={`${p.value}-${idx}`}>
                       <span className="text-[#6B6B67]">{p.label}:</span>{' '}
                       <a href={p.href} className="font-bold text-[#111822] hover:underline">{p.value}</a>
                     </div>
@@ -135,7 +144,7 @@ const Contact = () => {
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div className="text-[11px] font-bold tracking-widest uppercase text-[#07558F]">LOCATION // BHUBANESWAR CORPORATE HEADQUARTERS</div>
             <a
-              href={COMPANY_INFO.hq.directionsUrl}
+              href={company.hq.directionsUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="text-xs font-bold text-[#07558F] hover:underline"
@@ -145,8 +154,8 @@ const Contact = () => {
           </div>
           <div className="border border-[#D8D8D2] overflow-hidden">
             <iframe
-              title="Neevevara Corporate HQ — Bhubaneswar"
-              src={COMPANY_INFO.hq.mapEmbedUrl}
+              title="Neevevara Corporate HQ"
+              src={company.hq.mapEmbedUrl}
               width="100%"
               height="320"
               style={{ border: 0, display: 'block' }}
@@ -156,7 +165,7 @@ const Contact = () => {
             />
           </div>
           <p className="text-[11px] text-[#6B6B67] font-medium mt-2">
-            {COMPANY_INFO.hq.fullAddress}
+            {company.hq.fullAddress}
           </p>
         </div>
       </section>

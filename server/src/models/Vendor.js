@@ -45,9 +45,12 @@ const editHistoryEntrySchema = new mongoose.Schema(
 
 export const VENDOR_TYPES = [
   'Contractor',
+  'Supplier',
   'Material Supplier',
   'Skilled Worker',
+  'Labour',
   'Engineer / Consultant',
+  'Freelancer',
   'Company / Firm',
   'Other',
 ];
@@ -66,6 +69,10 @@ const vendorSchema = new mongoose.Schema(
       enum: VENDOR_TYPES,
       default: 'Contractor',
       index: true,
+    },
+    vendorTypes: {
+      type: [String],
+      default: [],
     },
     passwordHash: {
       type: String,
@@ -166,6 +173,18 @@ const vendorSchema = new mongoose.Schema(
     previousProjects: { type: String, maxlength: 1000 },
     portfolioUrl: String,
     resumeUrl: String,
+    documents: {
+      type: [
+        {
+          label: { type: String, trim: true, default: 'Supporting Document' },
+          url: { type: String, required: true },
+          publicId: { type: String, default: '' },
+          mimeType: { type: String, default: '' },
+          uploadedAt: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
+    },
     message: { type: String, maxlength: 2000 },
 
     // ── Admin Approval & Edit Workflow ─────────────────────────
@@ -180,6 +199,11 @@ const vendorSchema = new mongoose.Schema(
         'on-hold',
       ],
       default: 'pending-review',
+      index: true,
+    },
+    isInternalVendor: {
+      type: Boolean,
+      default: false,
       index: true,
     },
     adminNotes: { type: String, trim: true, default: '' },
@@ -208,6 +232,19 @@ vendorSchema.index({ 'disciplines.disciplineId': 1 });
 vendorSchema.index({ email: 1 }, { unique: true });
 
 vendorSchema.pre('validate', function () {
+  if (Array.isArray(this.vendorTypes) && this.vendorTypes.length > 0) {
+    const cleaned = [...new Set(this.vendorTypes.filter((t) => VENDOR_TYPES.includes(t)))];
+    this.vendorTypes = cleaned;
+    if (cleaned.length > 0) {
+      this.vendorType = cleaned[0];
+    }
+  } else if (this.vendorType && VENDOR_TYPES.includes(this.vendorType)) {
+    this.vendorTypes = [this.vendorType];
+  } else {
+    this.vendorType = 'Contractor';
+    this.vendorTypes = ['Contractor'];
+  }
+
   if (this.applicantType === 'freelancer' && !this.companyName) {
     this.companyName = (this.contactPerson || 'Independent Consultant') + ' (Freelancer)';
   }

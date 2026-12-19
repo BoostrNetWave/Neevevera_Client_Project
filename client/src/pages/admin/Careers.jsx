@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import adminApi from '../../utils/adminApi';
 
 const API = '';
@@ -103,7 +103,7 @@ const CareerEditor = ({ careerId, onBack, onSaved }) => {
         });
         setLastUpdatedAt(d.updatedAt);
         setSlugManual(true);
-      } catch (err) {
+      } catch {
         setApiError('Failed to load job. Please go back and try again.');
       } finally { setLoading(false); }
     })();
@@ -445,18 +445,33 @@ const CareersList = ({ onCreate, onEdit, onViewApps }) => {
   const searchTimer = useRef(null);
 
   const fetchItems = useCallback(async (q = search) => {
-    setLoading(true); setError('');
+    setError('');
     try {
       const params = {};
       if (q.trim()) params.search = q.trim();
       const res = await adminApi.get(`${API}/careers/admin/list`, { params });
       setItems(res.data.items);
-    } catch (err) {
+    } catch {
       setError('Failed to load careers.');
     } finally { setLoading(false); }
   }, [search]);
 
-  useEffect(() => { fetchItems(); }, [fetchItems]);
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const params = {};
+        if (search.trim()) params.search = search.trim();
+        const res = await adminApi.get(`${API}/careers/admin/list`, { params });
+        if (active) setItems(res.data.items);
+      } catch {
+        if (active) setError('Failed to load careers.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [search]);
 
   const handleSearchChange = (val) => {
     setSearch(val); clearTimeout(searchTimer.current);

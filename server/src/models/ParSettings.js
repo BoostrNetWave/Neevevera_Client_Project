@@ -19,13 +19,13 @@ const parSettingsSchema = new mongoose.Schema(
     customerDisclaimer: {
       type: String,
       default:
-        'Indicative plinth area cost based on official CPWD Plinth Area Rates 2025 (with Correction Slip No. 1) and approved local building cost indices. Final cost is strictly subject to architectural layout, soil investigation, and structural design.',
+        'Indicative plinth area cost based on standard construction rates and approved local building cost indices. Final cost is strictly subject to architectural layout, soil investigation, and structural design.',
       trim: true,
     },
     disabledMessage: {
       type: String,
       default:
-        'The Plinth Area calculation engine is undergoing calibration against official CPWD PAR 2025 publications and regional cost index data.',
+        'The Plinth Area calculation engine is undergoing calibration against regional construction cost index data.',
       trim: true,
     },
     allowDraftLocations: {

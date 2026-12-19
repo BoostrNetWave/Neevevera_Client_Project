@@ -25,6 +25,7 @@ import {
   toggleAdminDiscipline,
   updateAdminDiscipline,
   updateAdminVendorStatus,
+  toggleAdminVendorInternal,
   updateVendorPortalSettings,
   updateVendorServiceStatus,
 } from '../../services/vendor.api';
@@ -32,9 +33,12 @@ import { formatDateShort, getVendorStatusMeta, toTitleCase } from '../../utils/t
 
 const VENDOR_TYPES = [
   'Contractor',
+  'Supplier',
   'Material Supplier',
   'Skilled Worker',
+  'Labour',
   'Engineer / Consultant',
+  'Freelancer',
   'Company / Firm',
   'Other',
 ];
@@ -43,6 +47,7 @@ const STATUS_FILTERS = [
   { value: '', label: 'All Statuses' },
   { value: 'pending-review', label: 'Pending Review' },
   { value: 'approved', label: 'Approved' },
+  { value: 'on-hold', label: 'On Hold' },
   { value: 'changes-pending-approval', label: 'Changes Pending Approval' },
   { value: 'changes-requested', label: 'Changes Requested' },
   { value: 'rejected', label: 'Rejected' },
@@ -53,6 +58,7 @@ const FIELD_LABELS = {
   companyName: 'Business / Company Name',
   phone: 'Mobile Number',
   vendorType: 'Vendor Type',
+  vendorTypes: 'Vendor Types',
   addressLine: 'Street Address',
   city: 'City',
   state: 'State',
@@ -77,6 +83,7 @@ const AdminVendors = () => {
     vendorType: '',
     status: '',
     location: '',
+    internalOnly: false,
   });
 
   // Vendor detail drawer state
@@ -140,6 +147,7 @@ const AdminVendors = () => {
       if (filters.vendorType) params.vendorType = filters.vendorType;
       if (filters.status) params.status = filters.status;
       if (filters.location.trim()) params.location = filters.location.trim();
+      if (filters.internalOnly) params.isInternalVendor = 'true';
 
       const res = await fetchAdminVendors(params);
       setVendors(Array.isArray(res?.data) ? res.data : []);
@@ -249,6 +257,25 @@ const AdminVendors = () => {
       setBanner({
         type: 'error',
         text: err?.response?.data?.message || 'Failed to update application status.',
+      });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleToggleInternalVendor = async () => {
+    if (!selectedVendor) return;
+    setActionLoading(true);
+    try {
+      const res = await toggleAdminVendorInternal(selectedVendor._id, !selectedVendor.isInternalVendor);
+      if (res?.data) {
+        syncUpdatedVendor(res.data);
+        setBanner({ type: 'success', text: res.message || 'Official badge updated.' });
+      }
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text: err?.response?.data?.message || 'Unable to update official partner badge.',
       });
     } finally {
       setActionLoading(false);
@@ -556,6 +583,16 @@ const AdminVendors = () => {
               className="px-3 py-2 text-xs sm:text-sm border border-[#CBD5E1] rounded-xs focus:outline-none focus:border-[#0A2540]"
             />
           </div>
+          <div className="flex items-center justify-between">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#92400E] bg-[#FEF3C7] border border-[#F59E0B] px-3 py-1.5 rounded-xs cursor-pointer">
+              <input
+                type="checkbox"
+                checked={filters.internalOnly}
+                onChange={(e) => setFilters((f) => ({ ...f, internalOnly: e.target.checked }))}
+              />
+              <span>★ Show Neevevara Official / In-House Vendors Only</span>
+            </label>
+          </div>
 
           {/* Vendor Table — ONE Row per Vendor */}
           <div className="bg-white border border-[#E2E8F0] rounded-sm overflow-x-auto">
@@ -593,8 +630,13 @@ const AdminVendors = () => {
                     return (
                       <tr key={v._id} className="hover:bg-[#FAF9F6] transition-colors">
                         <td className="py-3.5 px-4 align-top">
-                          <div className="font-semibold text-[#0A2540]">
-                            {v.companyName || v.contactPerson}
+                          <div className="font-semibold text-[#0A2540] flex flex-wrap items-center gap-1.5">
+                            <span>{v.companyName || v.contactPerson}</span>
+                            {v.isInternalVendor && (
+                              <span className="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B] rounded-xs">
+                                ★ Neevevara Official
+                              </span>
+                            )}
                           </div>
                           {v.companyName && (
                             <div className="text-xs text-[#475569]">{v.contactPerson}</div>
@@ -602,7 +644,7 @@ const AdminVendors = () => {
                           <div className="text-xs text-[#64748B]">{v.email}</div>
                         </td>
                         <td className="py-3.5 px-4 align-top text-xs sm:text-sm text-[#334155]">
-                          {v.vendorType}
+                          {(Array.isArray(v.vendorTypes) && v.vendorTypes.length > 0 ? v.vendorTypes : [v.vendorType]).join(', ')}
                         </td>
                         <td className="py-3.5 px-4 align-top">
                           {Array.isArray(v.disciplines) && v.disciplines.length > 0 ? (
@@ -962,6 +1004,11 @@ const AdminVendors = () => {
                       <h2 className="font-display text-xl font-bold text-[#0A2540]">
                         {selectedVendor.companyName || selectedVendor.contactPerson}
                       </h2>
+                      {selectedVendor.isInternalVendor && (
+                        <span className="px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide rounded-full bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B]">
+                          ★ Neevevara Official Partner
+                        </span>
+                      )}
                       <span
                         className={`px-2.5 py-0.5 text-xs font-semibold rounded-full border ${
                           getVendorStatusMeta(selectedVendor.status).classes
@@ -970,8 +1017,28 @@ const AdminVendors = () => {
                         {getVendorStatusMeta(selectedVendor.status).label}
                       </span>
                     </div>
+                    <div className="mt-2">
+                      <button
+                        type="button"
+                        disabled={actionLoading}
+                        onClick={handleToggleInternalVendor}
+                        className={`px-2.5 py-1 text-xs font-semibold rounded-xs border transition-colors ${
+                          selectedVendor.isInternalVendor
+                            ? 'bg-[#FEF3C7] border-[#F59E0B] text-[#92400E] hover:bg-amber-200'
+                            : 'bg-white border-[#CBD5E1] text-[#334155] hover:border-[#0A2540]'
+                        }`}
+                      >
+                        {selectedVendor.isInternalVendor
+                          ? '★ Official Neevevara Vendor (Click to Remove)'
+                          : '☆ Mark as Neevevara Official Vendor'}
+                      </button>
+                    </div>
                     <p className="text-xs text-[#64748B] mt-1">
-                      Submitted {formatDateShort(selectedVendor.createdAt)} • {selectedVendor.vendorType}
+                      Submitted {formatDateShort(selectedVendor.createdAt)} •{' '}
+                      {(Array.isArray(selectedVendor.vendorTypes) && selectedVendor.vendorTypes.length > 0
+                        ? selectedVendor.vendorTypes
+                        : [selectedVendor.vendorType]
+                      ).join(', ')}
                     </p>
                   </div>
                   <button
@@ -1044,9 +1111,21 @@ const AdminVendors = () => {
                     </h3>
                     <div><span className="text-[#64748B]">Full Name:</span> {selectedVendor.contactPerson}</div>
                     <div><span className="text-[#64748B]">Business Name:</span> {selectedVendor.companyName || 'Individual'}</div>
-                    <div><span className="text-[#64748B]">Vendor Type:</span> {selectedVendor.vendorType}</div>
+                    <div><span className="text-[#64748B]">Vendor Types:</span> {(selectedVendor.vendorTypes || [selectedVendor.vendorType]).join(', ')}</div>
                     <div><span className="text-[#64748B]">Email:</span> {selectedVendor.email}</div>
                     <div><span className="text-[#64748B]">Mobile:</span> {selectedVendor.phone}</div>
+                    {Array.isArray(selectedVendor.documents) && selectedVendor.documents.length > 0 && (
+                      <div className="pt-2 border-t border-[#E2E8F0]">
+                        <span className="text-xs font-semibold text-[#0A2540] block mb-1">Uploaded Documents:</span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {selectedVendor.documents.map((doc, idx) => (
+                            <a key={doc.url + idx} href={doc.url} target="_blank" rel="noopener noreferrer" className="text-xs text-[#07558F] underline bg-white px-2 py-0.5 border border-[#CBD5E1] rounded-xs">
+                              {doc.label || 'View File'}
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="p-4 bg-[#FAF9F6] border border-[#E2E8F0] rounded-xs space-y-2">
@@ -1228,6 +1307,14 @@ const AdminVendors = () => {
                       className="px-4 py-2 bg-[#0A2540] hover:bg-[#073660] text-white text-xs sm:text-sm font-semibold rounded-xs"
                     >
                       Approve
+                    </button>
+                    <button
+                      type="button"
+                      disabled={actionLoading}
+                      onClick={() => handleApplicationStatus('on-hold')}
+                      className="px-4 py-2 bg-slate-100 border border-slate-300 text-slate-800 text-xs sm:text-sm font-semibold rounded-xs"
+                    >
+                      Put On Hold
                     </button>
                     <button
                       type="button"

@@ -1,6 +1,10 @@
 import crypto from 'crypto';
 import DsrItem from '../models/DsrItem.js';
-import DsrSetting from '../models/DsrSetting.js';
+import DsrSetting, {
+  DEFAULT_CALCULATOR_UI,
+  DEFAULT_CATEGORY_SETTINGS,
+  DEFAULT_QUICK_TEMPLATES,
+} from '../models/DsrSetting.js';
 import Enquiry from '../models/Enquiry.js';
 import DsrImportBatch from '../models/DsrImportBatch.js';
 import DsrStagedItem from '../models/DsrStagedItem.js';
@@ -358,7 +362,7 @@ export const submitQuotationEnquiry = async (req, res, next) => {
         min: Math.round(grandTotalMin * 100) / 100,
         max: Math.round(grandTotalMax * 100) / 100,
         taxNotice: settings.taxNotice || 'All rate ranges excluding GST.',
-        disclaimer: settings.disclaimerText || 'Indicative estimate based on standard CPWD schedule. Final project pricing is subject to technical site appraisal.',
+        disclaimer: settings.disclaimerText || 'Indicative estimate based on standard construction rates. Final project pricing is subject to technical site appraisal.',
       },
       // B4: Store full server pricing context so saved quotations are fixed and self-documenting
       pricingConfig: {
@@ -390,7 +394,7 @@ export const submitQuotationEnquiry = async (req, res, next) => {
       phone: phone.trim(),
       organization: organization?.trim() || '',
       pinCode: pinCode?.trim() || '',
-      projectScope: projectScope?.trim() || `Quotation estimate for ${evaluatedLines.length} DSR civil items.`,
+      projectScope: projectScope?.trim() || `Quotation estimate for ${evaluatedLines.length} civil work items.`,
       estimateSnapshot: snapshot,
       source: 'dsr-calculator',
       ipAddress: req.ip,
@@ -575,6 +579,8 @@ export const updateDsrItem = async (req, res, next) => {
 
     const fields = [
       'itemNo',
+      'edition',
+      'correctionSlipRef',
       'category',
       'chapter',
       'subhead',
@@ -700,10 +706,74 @@ export const toggleDsrItemStatus = async (req, res, next) => {
 /**
  * 9. Admin Settings Management
  */
+export const getPublicCalculatorConfig = async (req, res, next) => {
+  try {
+    const settings = await getActiveSettings();
+    const rawUi = settings?.uiContent && typeof settings.uiContent === 'object' ? settings.uiContent : {};
+    const sanitizedUi = {};
+    for (const [k, val] of Object.entries(rawUi)) {
+      if (typeof val === 'string' && /\b(cpwd|dsr|par)\b/i.test(val)) {
+        sanitizedUi[k] = DEFAULT_CALCULATOR_UI[k] || val.replace(/\b(CPWD|DSR|PAR)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+      } else {
+        sanitizedUi[k] = val;
+      }
+    }
+    const uiContent = {
+      ...DEFAULT_CALCULATOR_UI,
+      ...sanitizedUi,
+    };
+    const categorySettings =
+      Array.isArray(settings?.categorySettings) && settings.categorySettings.length > 0
+        ? settings.categorySettings
+        : DEFAULT_CATEGORY_SETTINGS;
+    const quickTemplates = (
+      Array.isArray(settings?.quickTemplates) && settings.quickTemplates.length > 0
+        ? settings.quickTemplates
+        : DEFAULT_QUICK_TEMPLATES
+    ).filter((t) => t.isActive !== false);
+
+    const legacyRateSource = !settings?.rateSource || /\b(CPWD|DSR|PAR)\b/i.test(settings.rateSource)
+      ? (settings?.rateSource === 'CPWD Approved 2026 Schedule' ? settings.rateSource : 'Neevevara Standard Rate Schedule')
+      : settings.rateSource;
+    const legacyRateVersion = !settings?.rateVersion || /\b(CPWD|DSR|PAR)\b/i.test(settings.rateVersion)
+      ? '2026 Standard Edition'
+      : settings.rateVersion;
+    const cleanDisclaimer =
+      settings?.disclaimerText && !/\b(CPWD|DSR|PAR)\b/i.test(settings.disclaimerText)
+        ? settings.disclaimerText
+        : uiContent.dsrDisclaimerText;
+
+    res.json({
+      success: true,
+      data: {
+        isEstimatorActive: Boolean(settings?.isEstimatorActive),
+        rateSource: legacyRateSource,
+        rateVersion: legacyRateVersion,
+        effectiveDate: settings?.effectiveDate || null,
+        disclaimerText: cleanDisclaimer,
+        taxNotice: settings?.taxNotice || '',
+        uiContent,
+        categorySettings,
+        quickTemplates,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export const getDsrSettings = async (req, res, next) => {
   try {
     const settings = await getActiveSettings();
-    res.json({ success: true, data: settings });
+    const data = typeof settings.toObject === 'function' ? settings.toObject() : { ...settings };
+    data.uiContent = { ...DEFAULT_CALCULATOR_UI, ...(data.uiContent || {}) };
+    if (!Array.isArray(data.categorySettings) || data.categorySettings.length === 0) {
+      data.categorySettings = DEFAULT_CATEGORY_SETTINGS;
+    }
+    if (!Array.isArray(data.quickTemplates) || data.quickTemplates.length === 0) {
+      data.quickTemplates = DEFAULT_QUICK_TEMPLATES;
+    }
+    res.json({ success: true, data });
   } catch (err) {
     next(err);
   }
@@ -711,45 +781,113 @@ export const getDsrSettings = async (req, res, next) => {
 
 export const updateDsrSettings = async (req, res, next) => {
   try {
-    const { loadingMin, loadingMax, locationIndex, disclaimerText, taxNotice, isEstimatorActive, resetCustomOverrides } = req.body;
+    const {
+      loadingMin,
+      loadingMax,
+      locationIndex,
+      disclaimerText,
+      taxNotice,
+      isEstimatorActive,
+      resetCustomOverrides,
+      rateSource,
+      rateVersion,
+      effectiveDate,
+      geography,
+      uiContent,
+      categorySettings,
+      quickTemplates,
+    } = req.body;
     const settings = await getActiveSettings();
+
+    const formulaChanged =
+      (loadingMin !== undefined && Number(loadingMin) !== settings.loadingMin) ||
+      (loadingMax !== undefined && Number(loadingMax) !== settings.loadingMax) ||
+      (locationIndex !== undefined && Number(locationIndex) !== settings.locationIndex) ||
+      resetCustomOverrides === true;
 
     if (loadingMin !== undefined) settings.loadingMin = Math.max(0, Math.min(50, Number(loadingMin)));
     if (loadingMax !== undefined) settings.loadingMax = Math.max(0, Math.min(50, Number(loadingMax)));
     if (locationIndex !== undefined) settings.locationIndex = Math.max(50, Math.min(200, Number(locationIndex)));
-    if (disclaimerText !== undefined) settings.disclaimerText = disclaimerText.trim();
-    if (taxNotice !== undefined) settings.taxNotice = taxNotice.trim();
+    if (disclaimerText !== undefined) settings.disclaimerText = String(disclaimerText).trim();
+    if (taxNotice !== undefined) settings.taxNotice = String(taxNotice).trim();
     if (isEstimatorActive !== undefined) settings.isEstimatorActive = Boolean(isEstimatorActive);
+    if (rateSource !== undefined) settings.rateSource = String(rateSource).trim();
+    if (rateVersion !== undefined) settings.rateVersion = String(rateVersion).trim();
+    if (geography !== undefined) settings.geography = String(geography).trim();
+    if (effectiveDate !== undefined && effectiveDate !== '') {
+      const parsedDate = new Date(effectiveDate);
+      if (!Number.isNaN(parsedDate.getTime())) settings.effectiveDate = parsedDate;
+    }
+
+    if (uiContent && typeof uiContent === 'object') {
+      const mergedUi = { ...DEFAULT_CALCULATOR_UI, ...(settings.uiContent || {}) };
+      for (const k of Object.keys(DEFAULT_CALCULATOR_UI)) {
+        if (uiContent[k] !== undefined) {
+          mergedUi[k] = String(uiContent[k]).trim().slice(0, 500);
+        }
+      }
+      settings.uiContent = mergedUi;
+      settings.markModified('uiContent');
+    }
+
+    if (Array.isArray(categorySettings)) {
+      settings.categorySettings = categorySettings
+        .filter((c) => c && c.key)
+        .map((c) => ({
+          key: String(c.key).trim(),
+          label: String(c.label || c.key).trim(),
+          description: String(c.description || '').trim(),
+          isActive: c.isActive !== undefined ? Boolean(c.isActive) : true,
+        }));
+    }
+
+    if (Array.isArray(quickTemplates)) {
+      settings.quickTemplates = quickTemplates
+        .filter((t) => t && t.name)
+        .map((t, idx) => ({
+          id: String(t.id || `tpl-${idx + 1}`).trim(),
+          name: String(t.name).trim(),
+          description: String(t.description || '').trim(),
+          isActive: t.isActive !== undefined ? Boolean(t.isActive) : true,
+          items: Array.isArray(t.items)
+            ? t.items
+                .filter((i) => i && i.itemNo && Number(i.quantity) > 0)
+                .map((i) => ({ itemNo: String(i.itemNo).trim(), quantity: Number(i.quantity) }))
+            : [],
+        }));
+    }
 
     settings.updatedBy = req.user?._id;
     await settings.save();
 
-    // M1: Preserve per-item overrides when global settings change unless explicitly confirmed with resetCustomOverrides === true
-    const allItems = await DsrItem.find({});
     let updatedCount = 0;
     let preservedOverridesCount = 0;
 
-    for (const item of allItems) {
-      const hasCustomOverrides = Array.isArray(item.overrides) && item.overrides.length > 0;
-      if (hasCustomOverrides && resetCustomOverrides !== true) {
-        preservedOverridesCount++;
-        continue; // M1: Preserve audited item overrides
-      }
+    if (formulaChanged) {
+      // M1: Preserve per-item overrides when global settings change unless explicitly confirmed with resetCustomOverrides === true
+      const allItems = await DsrItem.find({});
+      for (const item of allItems) {
+        const hasCustomOverrides = Array.isArray(item.overrides) && item.overrides.length > 0;
+        if (hasCustomOverrides && resetCustomOverrides !== true) {
+          preservedOverridesCount++;
+          continue;
+        }
 
-      item.loadingMin = settings.loadingMin;
-      item.loadingMax = settings.loadingMax;
-      item.costIndex = settings.locationIndex;
-      if (resetCustomOverrides === true && hasCustomOverrides) {
-        item.overrides.push({
-          loadingMin: settings.loadingMin,
-          loadingMax: settings.loadingMax,
-          costIndex: settings.locationIndex,
-          reason: 'Administrator confirmed reset of per-item overrides to global settings',
-          updatedBy: req.user?._id,
-        });
+        item.loadingMin = settings.loadingMin;
+        item.loadingMax = settings.loadingMax;
+        item.costIndex = settings.locationIndex;
+        if (resetCustomOverrides === true && hasCustomOverrides) {
+          item.overrides.push({
+            loadingMin: settings.loadingMin,
+            loadingMax: settings.loadingMax,
+            costIndex: settings.locationIndex,
+            reason: 'Administrator confirmed reset of per-item overrides to global settings',
+            updatedBy: req.user?._id,
+          });
+        }
+        await item.save();
+        updatedCount++;
       }
-      await item.save();
-      updatedCount++;
     }
 
     res.json({
@@ -759,7 +897,9 @@ export const updateDsrSettings = async (req, res, next) => {
         updatedItemsCount: updatedCount,
         preservedOverridesCount,
       },
-      message: `Global loading settings updated. ${updatedCount} items synchronized (${preservedOverridesCount} audited item overrides preserved).`,
+      message: formulaChanged
+        ? `Global loading settings updated. ${updatedCount} items synchronized (${preservedOverridesCount} audited item overrides preserved).`
+        : 'Calculator settings saved.',
     });
   } catch (err) {
     next(err);

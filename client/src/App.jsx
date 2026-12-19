@@ -6,6 +6,7 @@ import { HelmetProvider } from 'react-helmet-async'
 import Layout from './components/layout/Layout'
 import ScrollToTop from './components/ScrollToTop';
 import AdminLayout from './components/admin/AdminLayout'
+import { CompanyProvider } from './context/CompanyContext'
 
 // Phase 1 — Public Pages
 import Home from './pages/Home'
@@ -30,6 +31,8 @@ import Enquiry from './pages/Enquiry'
 import Search from './pages/Search'
 import Vendors from './pages/Vendors'
 import VendorDashboard from './pages/VendorDashboard'
+import CustomerPortal from './pages/CustomerPortal'
+import CustomerDashboard from './pages/CustomerDashboard'
 import Research from './pages/Research'
 import Estimate from './pages/Estimate'
 import Partners from './pages/Partners'
@@ -60,6 +63,17 @@ import AdminPodcast      from './pages/admin/Podcast'
 import AdminMedia        from './pages/admin/Media'
 import AdminEnquiries    from './pages/admin/Enquiries'
 import AdminVendors      from './pages/admin/Vendors'
+import AdminTenders      from './pages/admin/Tenders'
+import AdminTenderDetail from './pages/admin/TenderDetail'
+import AdminVendorApplications from './pages/admin/VendorApplications'
+import AdminVendorProjects from './pages/admin/VendorProjects'
+import AdminVendorProjectDetail from './pages/admin/VendorProjectDetail'
+import AdminVendorPayments from './pages/admin/VendorPayments'
+import AdminCustomers from './pages/admin/Customers'
+import AdminCustomerProjects from './pages/admin/CustomerProjects'
+import AdminCustomerProjectDetail from './pages/admin/CustomerProjectDetail'
+import AdminCustomerPayments from './pages/admin/CustomerPayments'
+import AdminBusinessDocuments from './pages/admin/BusinessDocuments'
 import AdminNewsletter   from './pages/admin/Newsletter'
 import AdminUsers        from './pages/admin/Users'
 import AdminApplications from './pages/admin/Applications'
@@ -90,10 +104,11 @@ const App = () => {
 
   return (
   <HelmetProvider>
-    <BrowserRouter>
-      <ScrollToTop />
+    <CompanyProvider>
+      <BrowserRouter>
+        <ScrollToTop />
 
-      <Routes>
+        <Routes>
           <Route path="/" element={<Layout />}>
             {/* Phase 1 — Public Website */}
             <Route index element={<Home />} />
@@ -120,6 +135,9 @@ const App = () => {
             <Route path="vendors" element={<Vendors />} />
             <Route path="vendors/login" element={<Navigate to="/vendors?mode=login" replace />} />
             <Route path="vendors/dashboard" element={<VendorDashboard />} />
+            <Route path="customer" element={<CustomerPortal />} />
+            <Route path="customer/login" element={<Navigate to="/customer" replace />} />
+            <Route path="customer/dashboard" element={<CustomerDashboard />} />
             <Route path="freelancers" element={<Vendors />} />
             <Route path="research" element={<Research />} />
             <Route path="estimate" element={<Estimate />} />
@@ -178,6 +196,17 @@ const App = () => {
             <Route path="careers"       element={<AdminCareers />} />
             <Route path="applications"  element={<AdminApplications />} />
             <Route path="vendors"       element={<AdminVendors />} />
+            <Route path="tenders"       element={<AdminTenders />} />
+            <Route path="tenders/:id"   element={<AdminTenderDetail />} />
+            <Route path="vendor-applications" element={<AdminVendorApplications />} />
+            <Route path="vendor-projects" element={<AdminVendorProjects />} />
+            <Route path="vendor-projects/:id" element={<AdminVendorProjectDetail />} />
+            <Route path="vendor-payments" element={<AdminVendorPayments />} />
+            <Route path="customers"     element={<AdminCustomers />} />
+            <Route path="customer-projects" element={<AdminCustomerProjects />} />
+            <Route path="customer-projects/:id" element={<AdminCustomerProjectDetail />} />
+            <Route path="customer-payments" element={<AdminCustomerPayments />} />
+            <Route path="documents"     element={<AdminBusinessDocuments />} />
             <Route path="researchers"   element={<AdminResearchers />} />
             <Route path="marketing-partners" element={<AdminMarketingPartners />} />
             <Route path="service-areas" element={<AdminServiceAreas />} />
@@ -192,7 +221,8 @@ const App = () => {
           </Route>
         </Routes>
       </BrowserRouter>
-    </HelmetProvider>
+    </CompanyProvider>
+  </HelmetProvider>
   )
 }
 

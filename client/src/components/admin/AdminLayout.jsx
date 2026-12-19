@@ -32,13 +32,31 @@ const NAV = [
     items: [
       { label: 'Enquiries',        path: '/admin/enquiries',     icon: 'inbox' },
       { label: 'Site Inspections', path: '/admin/site-inspections', icon: 'event_available' },
-      { label: 'DSR Rates & CMS',  path: '/admin/dsr',           icon: 'calculate' },
+      { label: 'Calculator & Rates',  path: '/admin/dsr',           icon: 'calculate' },
       { label: 'Service Coverage', path: '/admin/service-areas',  icon: 'share_location' },
       { label: 'Careers',          path: '/admin/careers',       icon: 'work' },
       { label: 'Applications',     path: '/admin/applications',  icon: 'badge' },
-      { label: 'Vendors',          path: '/admin/vendors',       icon: 'local_shipping' },
       { label: 'Researchers',      path: '/admin/researchers',   icon: 'science' },
       { label: 'Marketing Partners', path: '/admin/marketing-partners', icon: 'handshake' },
+    ],
+  },
+  {
+    group: 'Vendor & Tender CRM',
+    items: [
+      { label: 'Vendor Management',   path: '/admin/vendors',              icon: 'local_shipping' },
+      { label: 'Tender Management',   path: '/admin/tenders',              icon: 'gavel' },
+      { label: 'Vendor Applications', path: '/admin/vendor-applications',  icon: 'request_quote' },
+      { label: 'Project Management',  path: '/admin/vendor-projects',      icon: 'engineering' },
+      { label: 'Vendor Payments',     path: '/admin/vendor-payments',      icon: 'payments' },
+    ],
+  },
+  {
+    group: 'Customer Projects',
+    items: [
+      { label: 'Customer Management', path: '/admin/customers',            icon: 'person' },
+      { label: 'Customer Projects',   path: '/admin/customer-projects',    icon: 'assignment' },
+      { label: 'Customer Payments',   path: '/admin/customer-payments',    icon: 'account_balance_wallet' },
+      { label: 'Documents',           path: '/admin/documents',            icon: 'folder_shared' },
     ],
   },
   {

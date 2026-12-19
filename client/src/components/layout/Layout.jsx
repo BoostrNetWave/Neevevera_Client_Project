@@ -5,17 +5,14 @@ import Navbar from './Navbar'
 import Footer from './Footer'
 import TopBar from './TopBar'
 import BackButton from '../BackButton'
+import { useCompanyInfo } from '../../context/CompanyContextStore'
 
-/**
- * WhatsApp number: +91 8596911655 (Odisha HQ from contact page / footer).
- * ⚠️  Client must confirm this number is WhatsApp Business-enabled before go-live.
- *     Replace the href number below if a dedicated WA number is provided.
- */
-const WA_NUMBER  = '918596911655'
 const WA_MESSAGE = encodeURIComponent("Hi, I'd like to enquire about a construction project.")
 
 const Layout = () => {
   const location = useLocation()
+  const { company } = useCompanyInfo()
+  const waNumber = String(company.whatsappNumber || '918596911655').replace(/\D/g, '') || '918596911655'
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF9F6] overflow-x-clip">
@@ -38,7 +35,7 @@ const Layout = () => {
       {/* ── WhatsApp Floating Button ─────────────────────────── */}
       <a
         id="whatsapp-float"
-        href={`https://wa.me/${WA_NUMBER}?text=${WA_MESSAGE}`}
+        href={`https://wa.me/${waNumber}?text=${WA_MESSAGE}`}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat with Neevevara on WhatsApp"

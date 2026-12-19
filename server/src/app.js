@@ -160,6 +160,9 @@ import researcherRoutes     from './routes/researcher.routes.js';
 import parRoutes            from './routes/par.routes.js';
 import partnerRoutes        from './routes/partner.routes.js';
 import pageRoutes           from './routes/page.routes.js';
+import tenderRoutes         from './routes/tender.routes.js';
+import vendorProjectRoutes  from './routes/vendorProject.routes.js';
+import customerRoutes       from './routes/customer.routes.js';
 
 // ── Mount routes ──────────────────────────────────────────────
 // Public read — global rate limit only
@@ -189,6 +192,9 @@ if (process.env.FEATURE_SERVICE_AREAS === 'true' || process.env.NODE_ENV === 'te
 app.use('/api/enquiries',    enquiryRoutes);
 app.use('/api/careers',      careerRoutes);
 app.use('/api/vendors',      vendorRoutes);
+app.use('/api/tenders',      tenderRoutes);
+app.use('/api/vendor-projects', vendorProjectRoutes);
+app.use('/api/customers',    customerRoutes);
 app.use('/api/newsletter',   newsletterRoutes);
 
 import { uploadRouter, publicUploadRouter } from './routes/upload.routes.js';

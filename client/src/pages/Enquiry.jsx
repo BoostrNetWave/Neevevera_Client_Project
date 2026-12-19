@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { FiCheckCircle, FiAlertCircle, FiClock, FiPhone } from 'react-icons/fi';
 import { submitEnquiry } from '../services/enquiry.api';
-import { COMPANY_INFO } from '../utils/companyInfo';
+import { useCompanyInfo } from '../context/CompanyContextStore';
 
 const TOPIC_OPTIONS = [
   'General Question',
@@ -56,6 +56,7 @@ function resolveInitialTopic(topicParam, serviceParam, projectParam) {
 }
 
 const Enquiry = () => {
+  const { company } = useCompanyInfo();
   const [searchParams] = useSearchParams();
   const topicParam = (searchParams.get('topic') || '').trim();
   const serviceParam = (searchParams.get('service') || '').trim();
@@ -404,12 +405,12 @@ const Enquiry = () => {
         <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-[#4B5563]">
           <span className="inline-flex items-center gap-1.5">
             <FiClock className="text-[#07558F] shrink-0" />
-            <span>Call Timings: {COMPANY_INFO.supportHours}</span>
+            <span>Call Timings: {company.supportHours}</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <FiPhone className="text-[#07558F] shrink-0" />
-            <a href="tel:+918596911655" className="font-semibold text-[#111822] hover:text-[#07558F]">
-              +91 8596911655
+            <a href={`tel:${(company.phone || '+918596911655').replace(/\s+/g, '')}`} className="font-semibold text-[#111822] hover:text-[#07558F]">
+              {company.phone || '+91 8596911655'}
             </a>
           </span>
         </div>

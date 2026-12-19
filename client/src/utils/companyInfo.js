@@ -10,9 +10,11 @@ export const COMPANY_INFO = {
   email: 'info@neevevara.com',
   website: 'https://www.neevevara.com',
   websiteLabel: 'www.neevevara.com',
-  whatsappNumber: '918596911655',
-  inspectionSupportPhone: '+91 76840 78877',
+
+  whatsappNumber: '918340196153',
+  inspectionSupportPhone: '+91 83401 96153',
   inspectionSupportEmail: 'inspections@neevevara.com',
+
   // Provisional support hours — confirm final days & time range with client
   supportHours: 'Monday – Saturday, 9:00 AM – 6:30 PM IST',
 
@@ -21,7 +23,7 @@ export const COMPANY_INFO = {
     title: 'Director',
     credentials: 'BE (Civil), MIE, Chart Eng.',
     registrations: 'MIBC • MIOV • MIRC • PBMC Regd.',
-    phone: '+91 8596962555',
+    phone: '+91 83401 96153',
   },
 
   hq: {
@@ -32,7 +34,7 @@ export const COMPANY_INFO = {
     cityLine: 'Bhubaneswar, Odisha – 751006',
     fullAddress:
       '2nd Floor, Snowdrop Building, Plot No. 4, Jharpada, Cuttack Road, Bhubaneswar, Odisha – 751006',
-    phones: ['+91 8596911655', '0674-4110763'],
+    phones: ['+91 83401 96153', '+91 83401 96153'],
     email: 'info@neevevara.com',
     mapEmbedUrl:
       'https://www.google.com/maps?q=2nd+Floor,+Snowdrop+Building,+Plot+No.+4,+Jharpada,+Cuttack+Road,+Bhubaneswar,+Odisha+751006&output=embed',
@@ -56,7 +58,13 @@ export const COMPANY_INFO = {
         '3rd Floor, Block A, Radianz Complex, Plot No. 2471, Near Field Toyota, Nuagarh, Telengapetha, Cuttack – 754001',
       description:
         'Oversees central engineering design, heavy machinery fleet, concrete quality laboratory, and state-wide infrastructure works.',
-      phones: [{ label: 'Phone', value: '+91 8596911655', href: 'tel:+918596911655' }],
+      phones: [
+        {
+          label: 'Phone',
+          value: '+91 83401 96153',
+          href: 'tel:+918340196153',
+        },
+      ],
       email: 'odisha.hq@neevevara.com',
       directionsUrl:
         'https://www.google.com/maps/dir/?api=1&destination=Radianz+Complex+Telengapetha+Cuttack+754001',
@@ -76,8 +84,16 @@ export const COMPANY_INFO = {
       description:
         'Manages coastal defense seawalls, deep piling in marine subgrades, and seismic Zone-V ductile residential undertakings.',
       phones: [
-        { label: 'Phone', value: '03192-241890', href: 'tel:03192241890' },
-        { label: 'Mobile', value: '+91 7695030022', href: 'tel:+917695030022' },
+        {
+          label: 'Phone',
+          value: '+91 83401 96153',
+          href: 'tel:+918340196153',
+        },
+        {
+          label: 'Mobile',
+          value: '+91 83401 96153',
+          href: 'tel:+918340196153',
+        },
       ],
       email: 'andaman@neevevara.com',
       directionsUrl:
@@ -98,12 +114,20 @@ export const COMPANY_INFO = {
       description:
         'Manages commercial tower contracting, institutional developer coordination, and supply-chain logistics for heavy construction materials.',
       phones: [
-        { label: 'Phone', value: '033-22252605', href: 'tel:03322252605' },
-        { label: 'Mobile', value: '+91 7980207618', href: 'tel:+917980207618' },
+        {
+          label: 'Phone',
+          value: '+91 83401 96153',
+          href: 'tel:+918340196153',
+        },
+        {
+          label: 'Mobile',
+          value: '+91 83401 96153',
+          href: 'tel:+918340196153',
+        },
       ],
       email: 'kolkata@neevevara.com',
       directionsUrl:
         'https://www.google.com/maps/dir/?api=1&destination=31+Giri+Babu+Lane+Kolkata+700012',
     },
   ],
-}
+};

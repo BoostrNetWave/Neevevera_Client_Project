@@ -104,3 +104,51 @@ export function getVendorStatusMeta(status) {
     }
   );
 }
+
+const PORTAL_STATUS_MAP = {
+  open: { label: 'Open for Quotes', classes: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+  shortlisting: { label: 'Comparing Quotes', classes: 'bg-blue-50 text-blue-800 border-blue-200' },
+  awarded: { label: 'Work Awarded', classes: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+  closed: { label: 'Closed', classes: 'bg-slate-100 text-slate-700 border-slate-200' },
+  cancelled: { label: 'Cancelled', classes: 'bg-red-50 text-red-700 border-red-200' },
+
+  submitted: { label: 'Submitted', classes: 'bg-amber-50 text-amber-800 border-amber-200' },
+  'under-review': { label: 'Under Review', classes: 'bg-blue-50 text-blue-800 border-blue-200' },
+  shortlisted: { label: 'Shortlisted', classes: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
+  selected: { label: 'Selected', classes: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+  'not-selected': { label: 'Not Selected', classes: 'bg-slate-100 text-slate-600 border-slate-200' },
+
+  'work-started': { label: 'Work Started', classes: 'bg-blue-50 text-blue-800 border-blue-200' },
+  'in-progress': { label: 'Work In Progress', classes: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
+  'on-hold': { label: 'On Hold', classes: 'bg-amber-50 text-amber-800 border-amber-200' },
+  completed: { label: 'Completed', classes: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+
+  paid: { label: 'Paid', classes: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+  processing: { label: 'Processing', classes: 'bg-blue-50 text-blue-800 border-blue-200' },
+  pending: { label: 'Pending', classes: 'bg-amber-50 text-amber-800 border-amber-200' },
+  failed: { label: 'Failed', classes: 'bg-red-50 text-red-700 border-red-200' },
+
+  'request-received': { label: 'Request Received', classes: 'bg-amber-50 text-amber-800 border-amber-200' },
+  'quotation-sent': { label: 'Quotation Shared', classes: 'bg-blue-50 text-blue-800 border-blue-200' },
+  confirmed: { label: 'Project Confirmed', classes: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+
+  requested: { label: 'Payment Requested', classes: 'bg-amber-50 text-amber-800 border-amber-200' },
+  'pending-verification': { label: 'Pending Verification', classes: 'bg-blue-50 text-blue-800 border-blue-200' },
+  verified: { label: 'Verified & Paid', classes: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+};
+
+export function getPortalStatusMeta(status) {
+  return (
+    PORTAL_STATUS_MAP[status] ||
+    VENDOR_STATUS_META[status] || {
+      label: String(status || 'Pending').replace(/-/g, ' '),
+      classes: 'bg-slate-100 text-slate-700 border-slate-200',
+    }
+  );
+}
+
+export function formatInr(amount) {
+  const num = Number(amount);
+  if (!Number.isFinite(num)) return '₹0';
+  return `₹${num.toLocaleString('en-IN')}`;
+}

@@ -46,7 +46,7 @@ const Newsletter = () => {
     <div className="w-full bg-[#FAF9F6] text-[#171717]">
       <Helmet>
         <title>Engineering Newsletter & Field Notes | Neevevara</title>
-        <meta name="description" content="Subscribe to Neevevara's monthly civil engineering bulletin covering DSR schedules, material pricing and construction methodology updates." />
+        <meta name="description" content="Subscribe to Neevevara's monthly civil engineering bulletin covering construction rate schedules, material pricing and construction methodology updates." />
       </Helmet>
       {/* ── Header ── */}
       <section className="border-b border-[#D8D8D2] pt-10 pb-12 bg-gradient-to-b from-[#F2EFE9]/70 to-[#FAF9F6]">
@@ -55,7 +55,7 @@ const Newsletter = () => {
             Field Notes &amp; Engineering Bulletin
           </h1>
           <p className="text-sm sm:text-base text-[#444440] mt-3 max-w-2xl font-light">
-            Monthly technical dispatch sent to chief engineers, project managers, and public procurement authorities detailing regional material pricing, DSR schedules, and construction methodology breakthroughs.
+            Monthly technical dispatch sent to chief engineers, project managers, and public procurement authorities detailing regional material pricing, rate schedules, and construction methodology breakthroughs.
           </p>
         </div>
       </section>

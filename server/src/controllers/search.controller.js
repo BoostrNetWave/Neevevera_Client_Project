@@ -188,10 +188,10 @@ const CATALOG_PROJECTS = [
     category: 'government',
     location: 'Bhubaneswar, Odisha',
     client: 'State Public Works Division',
-    description: 'High-capacity G+8 government administrative complex adhering to CPWD specifications and NBC standards.',
-    shortDescription: 'High-capacity G+8 government administrative complex adhering to CPWD.',
+    description: 'High-capacity G+8 government administrative complex adhering to national building codes and NBC standards.',
+    shortDescription: 'High-capacity G+8 government administrative complex adhering to NBC standards.',
     image: '/images/client_commercial.webp',
-    keywords: ['bhubaneswar', 'government', 'administrative', 'secretariat', 'pwd', 'cpwd', 'odisha']
+    keywords: ['bhubaneswar', 'government', 'administrative', 'secretariat', 'pwd', 'odisha']
   }
 ];
 

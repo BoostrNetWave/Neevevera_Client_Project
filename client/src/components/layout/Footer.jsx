@@ -1,13 +1,14 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useFormSubmit } from '../../hooks/useFormSubmit'
 import { subscribeNewsletter } from '../../services/newsletter.api'
 import BrandLogo from './BrandLogo'
-import { COMPANY_INFO } from '../../utils/companyInfo'
+import { useCompanyInfo } from '../../context/CompanyContextStore'
 
 const Footer = () => {
   const { t } = useTranslation('common')
+  const { company } = useCompanyInfo()
   const { submit: subscribeFn, status: subStatus } = useFormSubmit(subscribeNewsletter)
   const [email, setEmail] = useState('')
   const [showCredits, setShowCredits] = useState(false)
@@ -39,22 +40,25 @@ const Footer = () => {
               <BrandLogo variant="stacked" />
             </Link>
             <p className="text-xs text-soft-grey leading-relaxed">
-              {t('footer.tagline')}
+              {company.footerDescription || t('footer.tagline')}
             </p>
             <div className="space-y-1 text-xs text-soft-grey">
               <div>
-                Email: <a className="text-brand-blue font-semibold hover:underline" href={`mailto:${COMPANY_INFO.email}`}>{COMPANY_INFO.email}</a>
+                Email: <a className="text-brand-blue font-semibold hover:underline" href={`mailto:${company.email}`}>{company.email}</a>
+                {company.secondaryEmail && (
+                  <> • <a className="text-brand-blue font-semibold hover:underline" href={`mailto:${company.secondaryEmail}`}>{company.secondaryEmail}</a></>
+                )}
               </div>
               <div>
-                Web: <a className="text-brand-blue font-semibold hover:underline" href={COMPANY_INFO.website}>{COMPANY_INFO.websiteLabel}</a>
+                Web: <a className="text-brand-blue font-semibold hover:underline" href={company.website}>{company.websiteLabel}</a>
               </div>
               <div className="pt-1.5 leading-relaxed">
-                <span className="font-semibold text-graphite uppercase text-[10px] tracking-wider block">{COMPANY_INFO.hq.title}</span>
-                {COMPANY_INFO.hq.fullAddress}
-                <span className="block text-graphite font-medium mt-0.5">Ph: {COMPANY_INFO.hq.phones.join(', ')}</span>
-                <span className="block text-soft-grey mt-0.5">Call Timings: {COMPANY_INFO.supportHours}</span>
+                <span className="font-semibold text-graphite uppercase text-[10px] tracking-wider block">{company.hq.title}</span>
+                {company.hq.fullAddress}
+                <span className="block text-graphite font-medium mt-0.5">Ph: {company.hq.phones.join(', ')}</span>
+                <span className="block text-soft-grey mt-0.5">Call Timings: {company.supportHours}</span>
                 <a
-                  href={COMPANY_INFO.hq.directionsUrl}
+                  href={company.hq.directionsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-block text-[11px] font-semibold text-brand-blue hover:underline mt-0.5"
@@ -66,10 +70,29 @@ const Footer = () => {
             <div className="pt-2 space-y-1">
               <div className="text-[11px] font-bold text-graphite uppercase tracking-wider">Social Media Channels</div>
               <div className="flex items-center gap-2 text-xs text-soft-grey flex-wrap">
-                <span className="px-2 py-1 bg-white border border-border-neutral rounded text-[11px]">LinkedIn</span>
-                <span className="px-2 py-1 bg-white border border-border-neutral rounded text-[11px]">Facebook</span>
-                <span className="px-2 py-1 bg-white border border-border-neutral rounded text-[11px]">Instagram</span>
-                <span className="px-2 py-1 bg-white border border-border-neutral rounded text-[11px]">YouTube</span>
+                {[
+                  { key: 'linkedin', label: 'LinkedIn', url: company.social?.linkedin },
+                  { key: 'facebook', label: 'Facebook', url: company.social?.facebook },
+                  { key: 'instagram', label: 'Instagram', url: company.social?.instagram },
+                  { key: 'youtube', label: 'YouTube', url: company.social?.youtube },
+                  { key: 'twitter', label: 'X / Twitter', url: company.social?.twitter },
+                ].map((s) =>
+                  s.url ? (
+                    <a
+                      key={s.key}
+                      href={s.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2 py-1 bg-white border border-border-neutral hover:border-brand-blue hover:text-brand-blue rounded text-[11px] transition-colors"
+                    >
+                      {s.label}
+                    </a>
+                  ) : (
+                    <span key={s.key} className="px-2 py-1 bg-white border border-border-neutral rounded text-[11px]">
+                      {s.label}
+                    </span>
+                  )
+                )}
               </div>
             </div>
           </div>
@@ -88,6 +111,7 @@ const Footer = () => {
               <li><Link className="hover:text-brand-blue transition-colors" to="/team">{t('nav.team')}</Link></li>
               <li><Link className="hover:text-brand-blue transition-colors" to="/careers">{t('nav.careers')}</Link></li>
               <li><Link className="hover:text-brand-blue transition-colors" to="/vendors">{t('nav.vendors')}</Link></li>
+              <li><Link className="hover:text-brand-blue transition-colors" to="/customer">Client Portal (Sign In)</Link></li>
               <li><Link className="hover:text-brand-blue transition-colors" to="/partners">Marketing Partners</Link></li>
               <li><Link className="hover:text-brand-blue transition-colors" to="/insights">{t('nav.insights')}</Link></li>
               <li><Link className="hover:text-brand-blue transition-colors" to="/enquiry">Send an Enquiry</Link></li>
@@ -118,17 +142,17 @@ const Footer = () => {
               {t('footer.regionalHubs')}
             </div>
             <div className="space-y-3 text-xs">
-              {COMPANY_INFO.branches.map((branch) => (
+              {company.branches.map((branch) => (
                 <div key={branch.id} className="space-y-0.5">
                   <span className={`font-semibold uppercase ${
                     branch.id === 'odisha' ? 'text-brand-blue' : branch.id === 'andaman' ? 'text-brand-green' : 'text-brand-gold'
                   }`}>
-                    {t(branch.footerTitleKey)}
+                    {branch.footerTitleKey ? t(branch.footerTitleKey) : branch.title || branch.badge}
                   </span>
                   <p className="text-soft-grey leading-tight">{branch.fullAddress}</p>
                   <p className="text-graphite font-medium">
-                    {branch.phones.map((p, idx) => (
-                      <span key={p.value}>
+                    {(branch.phones || []).map((p, idx) => (
+                      <span key={`${p.value}-${idx}`}>
                         {idx > 0 ? ' | ' : ''}
                         {p.label === 'Mobile' ? 'Mob: ' : 'Ph: '}
                         <a href={p.href} className="hover:text-brand-blue hover:underline">{p.value}</a>
@@ -177,7 +201,7 @@ const Footer = () => {
 
         {/* Bottom Legal bar */}
         <div className="pt-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-soft-grey text-center md:text-left">
-          <div>© {COMPANY_INFO.name}. {t('footer.rights')}</div>
+          <div>{company.copyrightText || `© ${company.name}. ${t('footer.rights')}`}</div>
           <div className="flex items-center justify-center md:justify-end gap-x-3 gap-y-1.5 flex-wrap">
             <span>{t('footer.standards')}</span>
             <span className="text-border-neutral">•</span>

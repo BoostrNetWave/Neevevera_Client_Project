@@ -272,7 +272,7 @@ export function notifyNewsletterSubscribed(email, name) {
       text: `Hello${name ? ` ${name}` : ''},\n\nYou are now subscribed to Neevevara Private Limited technical briefs and field updates.\nVisit: ${baseUrl}/insights`,
       html: wrapLayout('Newsletter Subscription Confirmed', `
         <p>Hello${name ? ` ${escapeHtml(name)}` : ''},</p>
-        <p>You are subscribed to <strong>Neevevara Private Limited</strong> technical engineering dispatches, DSR updates, and project notes.</p>
+        <p>You are subscribed to <strong>Neevevara Private Limited</strong> technical engineering dispatches, rate updates, and project notes.</p>
         <p><a href="${baseUrl}/insights" style="color:#07558F;font-weight:bold;">Browse Engineering Insights &rarr;</a></p>
       `),
     }),
@@ -411,5 +411,593 @@ export function notifyInspectionUpdate(booking, { heading, summary, reason }) {
       `),
     }),
     'InspectionUpdate'
+  );
+}
+
+// ── 8. Vendor Tender & Payment Notifications ─────────────────────────────────
+export function notifyVendorTenderSelected({ vendor, tender, project }) {
+  if (!vendor?.email) return Promise.resolve();
+  const baseUrl = getClientUrl();
+  return dispatchNonBlocking(
+    sendEmail({
+      to: vendor.email,
+      subject: `Tender Awarded: ${tender.title} (${project.projectCode}) | Neevevara Pvt. Ltd.`,
+      html: wrapLayout('Congratulations — Quotation Selected', `
+        <p>Dear ${escapeHtml(vendor.contactPerson || vendor.companyName)},</p>
+        <p>Your quotation for <strong>${escapeHtml(tender.title)}</strong> (${escapeHtml(tender.tenderRef)}) has been <strong>selected</strong>.</p>
+        <table border="0" cellpadding="6" style="width:100%;border-collapse:collapse;">
+          <tr><td style="color:#6B6B67;width:150px;"><strong>Project Code:</strong></td><td>${escapeHtml(project.projectCode)}</td></tr>
+          <tr><td style="color:#6B6B67;"><strong>Location:</strong></td><td>${escapeHtml(tender.location)}</td></tr>
+          <tr><td style="color:#6B6B67;"><strong>Agreed Amount:</strong></td><td>₹${Number(project.agreedAmount || 0).toLocaleString('en-IN')}</td></tr>
+        </table>
+        <p style="margin-top:16px;"><a href="${baseUrl}/vendors/dashboard" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">Open Project Workspace</a></p>
+      `),
+    }),
+    'VendorTenderSelected'
+  );
+}
+
+export function notifyVendorPaymentRecorded({ vendor, project, payment }) {
+  if (!vendor?.email) return Promise.resolve();
+  const baseUrl = getClientUrl();
+  return dispatchNonBlocking(
+    sendEmail({
+      to: vendor.email,
+      subject: `Payment Recorded: ₹${Number(payment.amount || 0).toLocaleString('en-IN')} (${payment.paymentRef}) | Neevevara`,
+      html: wrapLayout('Vendor Payment Recorded', `
+        <p>Dear ${escapeHtml(vendor.contactPerson || vendor.companyName)},</p>
+        <p>Neevevara Private Limited has recorded a payment for <strong>${escapeHtml(project.title)}</strong> (${escapeHtml(project.projectCode)}).</p>
+        <table border="0" cellpadding="6" style="width:100%;border-collapse:collapse;">
+          <tr><td style="color:#6B6B67;width:150px;"><strong>Payment Ref:</strong></td><td>${escapeHtml(payment.paymentRef)}</td></tr>
+          <tr><td style="color:#6B6B67;"><strong>Amount:</strong></td><td>₹${Number(payment.amount || 0).toLocaleString('en-IN')}</td></tr>
+          <tr><td style="color:#6B6B67;"><strong>Method:</strong></td><td>${escapeHtml(payment.paymentMethod)}</td></tr>
+          ${payment.transactionRef ? `<tr><td style="color:#6B6B67;"><strong>UTR / Ref:</strong></td><td>${escapeHtml(payment.transactionRef)}</td></tr>` : ''}
+          <tr><td style="color:#6B6B67;"><strong>Description:</strong></td><td>${escapeHtml(payment.description)}</td></tr>
+        </table>
+        <p style="margin-top:16px;"><a href="${baseUrl}/vendors/dashboard" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">View Payment Receipt</a></p>
+      `),
+    }),
+    'VendorPaymentRecorded'
+  );
+}
+
+// ── 9. Customer Portal Notifications ─────────────────────────────────────────
+export function notifyCustomerQuotationSent({ customer, project }) {
+  if (!customer?.email) return Promise.resolve();
+  const baseUrl = getClientUrl();
+  return dispatchNonBlocking(
+    sendEmail({
+      to: customer.email,
+      subject: `Quotation Ready: ${project.title} (${project.orderCode}) | Neevevara Pvt. Ltd.`,
+      html: wrapLayout('Project Quotation Ready for Review', `
+        <p>Dear ${escapeHtml(customer.fullName)},</p>
+        <p>Our engineering team has reviewed your request <strong>${escapeHtml(project.title)}</strong> (${escapeHtml(project.orderCode)}) and shared a quotation.</p>
+        <table border="0" cellpadding="6" style="width:100%;border-collapse:collapse;">
+          ${project.quotedAmount ? `<tr><td style="color:#6B6B67;width:150px;"><strong>Quoted Amount:</strong></td><td>₹${Number(project.quotedAmount).toLocaleString('en-IN')}</td></tr>` : ''}
+          ${project.estimatedDuration ? `<tr><td style="color:#6B6B67;"><strong>Est. Duration:</strong></td><td>${escapeHtml(project.estimatedDuration)}</td></tr>` : ''}
+        </table>
+        <p style="margin-top:16px;"><a href="${baseUrl}/customer/dashboard" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">Review & Confirm Project</a></p>
+      `),
+    }),
+    'CustomerQuotationSent'
+  );
+}
+
+export function notifyCustomerPaymentStatus({ customer, project, payment }) {
+  if (!customer?.email) return Promise.resolve();
+  const baseUrl = getClientUrl();
+  return dispatchNonBlocking(
+    sendEmail({
+      to: customer.email,
+      subject: `Payment ${payment.status === 'verified' ? 'Verified' : 'Update'}: ${payment.paymentRef} | Neevevara`,
+      html: wrapLayout('Customer Payment Status Update', `
+        <p>Dear ${escapeHtml(customer.fullName)},</p>
+        <p>Your payment record <strong>${escapeHtml(payment.paymentRef)}</strong> for <strong>${escapeHtml(project.title)}</strong> is now <strong>${escapeHtml(payment.status)}</strong>.</p>
+        <p><strong>Amount:</strong> ₹${Number(payment.amount || 0).toLocaleString('en-IN')}</p>
+        ${payment.adminNote ? `<p><strong>Admin Note:</strong> ${escapeHtml(payment.adminNote)}</p>` : ''}
+        <p style="margin-top:16px;"><a href="${baseUrl}/customer/dashboard" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">View in Customer Portal</a></p>
+      `),
+    }),
+    'CustomerPaymentStatus'
+  );
+}
+
+// ── 10. Extended Vendor & Tender CRM Lifecycle Emails ────────────────────────
+export function notifyVendorProfileEditSubmittedToAdmin(vendor, changedKeys = [], note = '') {
+  const adminTo = getAdminEmail();
+  if (!adminTo || !vendor) return Promise.resolve();
+  const baseUrl = getClientUrl();
+  return dispatchNonBlocking(
+    sendEmail({
+      to: adminTo,
+      replyTo: vendor.email,
+      subject: `[VENDOR APPROVAL] Profile Edits Pending — ${vendor.companyName || vendor.contactPerson}`,
+      text: `${vendor.contactPerson || vendor.companyName} (${vendor.email}) submitted profile changes for approval: ${changedKeys.join(', ')}.`,
+      html: wrapLayout('Vendor Profile Edits Pending Approval', `
+        <p><strong>Vendor:</strong> ${escapeHtml(vendor.companyName || vendor.contactPerson)} (${escapeHtml(vendor.contactPerson)})</p>
+        <p><strong>Email:</strong> ${escapeHtml(vendor.email)}</p>
+        <p><strong>Changed Fields:</strong> ${escapeHtml(changedKeys.join(', '))}</p>
+        ${note ? `<p><strong>Vendor Note:</strong> ${escapeHtml(note)}</p>` : ''}
+        <p style="margin-top:16px;"><a href="${baseUrl}/admin/vendors" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">Review in Admin Console</a></p>
+      `),
+    }),
+    'VendorProfileEditAdmin'
+  );
+}
+
+export function notifyVendorServicesAddedToAdmin(vendor, addedNames = []) {
+  const adminTo = getAdminEmail();
+  if (!adminTo || !vendor || addedNames.length === 0) return Promise.resolve();
+  const baseUrl = getClientUrl();
+  return dispatchNonBlocking(
+    sendEmail({
+      to: adminTo,
+      replyTo: vendor.email,
+      subject: `[VENDOR SERVICE REQUEST] ${vendor.companyName || vendor.contactPerson} added ${addedNames.length} service(s)`,
+      text: `${vendor.contactPerson} requested approval for additional services: ${addedNames.join(', ')}.`,
+      html: wrapLayout('New Vendor Service Approval Request', `
+        <p><strong>Vendor:</strong> ${escapeHtml(vendor.companyName || vendor.contactPerson)} (${escapeHtml(vendor.contactPerson)})</p>
+        <p><strong>Email:</strong> ${escapeHtml(vendor.email)}</p>
+        <p><strong>Requested Services:</strong> ${escapeHtml(addedNames.join(', '))}</p>
+        <p style="margin-top:16px;"><a href="${baseUrl}/admin/vendors" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">Approve or Review Services</a></p>
+      `),
+    }),
+    'VendorServicesAddedAdmin'
+  );
+}
+
+export function notifyVendorChangesReviewed(vendor, decision, changedFields = [], note = '') {
+  if (!vendor?.email) return Promise.resolve();
+  const baseUrl = getClientUrl();
+  const approved = decision === 'approve';
+  return dispatchNonBlocking(
+    sendEmail({
+      to: vendor.email,
+      subject: `Profile Changes ${approved ? 'Approved' : 'Update Required'} | Neevevara Vendor Portal`,
+      text: `Dear ${vendor.contactPerson || vendor.companyName},\n\nYour requested profile changes (${changedFields.join(', ')}) have been ${approved ? 'approved' : 'rejected'}.${note ? `\nNotes: ${note}` : ''}`,
+      html: wrapLayout(`Profile Edit Request ${approved ? 'Approved' : 'Returned'}`, `
+        <p>Dear ${escapeHtml(vendor.contactPerson || vendor.companyName)},</p>
+        <p>Your submitted profile changes (<strong>${escapeHtml(changedFields.join(', '))}</strong>) have been <strong>${approved ? 'Approved' : 'Returned for Review'}</strong>.</p>
+        ${note ? `<p><strong>Admin Note:</strong> ${escapeHtml(note)}</p>` : ''}
+        <p style="margin-top:16px;"><a href="${baseUrl}/vendors/dashboard" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">Open Vendor Portal</a></p>
+      `),
+    }),
+    'VendorChangesReviewed'
+  );
+}
+
+export function notifyVendorDisciplineDecision(vendor, disciplineName, status, note = '') {
+  if (!vendor?.email) return Promise.resolve();
+  const baseUrl = getClientUrl();
+  const label = String(status || '').replace(/-/g, ' ').toUpperCase();
+  return dispatchNonBlocking(
+    sendEmail({
+      to: vendor.email,
+      subject: `Service Status Updated: ${disciplineName} (${label}) | Neevevara`,
+      text: `Dear ${vendor.contactPerson || vendor.companyName},\n\nYour service discipline "${disciplineName}" status is now: ${label}.${note ? `\nNote: ${note}` : ''}`,
+      html: wrapLayout('Vendor Service Status Update', `
+        <p>Dear ${escapeHtml(vendor.contactPerson || vendor.companyName)},</p>
+        <p>The status of your service discipline <strong>${escapeHtml(disciplineName)}</strong> is now: <strong>${escapeHtml(label)}</strong>.</p>
+        ${note ? `<p><strong>Admin Note:</strong> ${escapeHtml(note)}</p>` : ''}
+        <p style="margin-top:16px;"><a href="${baseUrl}/vendors/dashboard" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">View Your Services</a></p>
+      `),
+    }),
+    'VendorDisciplineDecision'
+  );
+}
+
+export function notifyTenderPublishedToVendors({ tender, vendors = [] }) {
+  if (!tender || !Array.isArray(vendors) || vendors.length === 0) return Promise.resolve();
+  const baseUrl = getClientUrl();
+  const deadlineText = tender.deadline
+    ? new Date(tender.deadline).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+    : 'See portal';
+
+  const tasks = vendors
+    .filter((v) => v?.email)
+    .map((v) =>
+      sendEmail({
+        to: v.email,
+        subject: `New Tender Available: ${tender.title} (${tender.tenderRef}) | Neevevara`,
+        text: `Dear ${v.contactPerson || v.companyName},\n\nA new project tender "${tender.title}" (${tender.tenderRef}) at ${tender.location} is open for your quotation. Deadline: ${deadlineText}.\nView & apply: ${baseUrl}/vendors/dashboard`,
+        html: wrapLayout('New Work Tender Open for Quotation', `
+          <p>Dear ${escapeHtml(v.contactPerson || v.companyName)},</p>
+          <p>A new work tender matching your approved profile has been published by <strong>Neevevara Private Limited</strong>.</p>
+          <table border="0" cellpadding="6" style="width:100%;border-collapse:collapse;">
+            <tr><td style="color:#6B6B67;width:150px;"><strong>Tender Ref:</strong></td><td>${escapeHtml(tender.tenderRef)}</td></tr>
+            <tr><td style="color:#6B6B67;"><strong>Title:</strong></td><td>${escapeHtml(tender.title)}</td></tr>
+            <tr><td style="color:#6B6B67;"><strong>Location:</strong></td><td>${escapeHtml(tender.location)}</td></tr>
+            ${tender.projectArea ? `<tr><td style="color:#6B6B67;"><strong>Area / Scope:</strong></td><td>${escapeHtml(tender.projectArea)}</td></tr>` : ''}
+            <tr><td style="color:#6B6B67;"><strong>Deadline:</strong></td><td>${escapeHtml(deadlineText)}</td></tr>
+          </table>
+          <p style="margin-top:16px;"><a href="${baseUrl}/vendors/dashboard" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">View Tender &amp; Submit Quotation</a></p>
+        `),
+      })
+    );
+
+  return dispatchNonBlocking(Promise.allSettled(tasks), 'TenderPublished');
+}
+
+export function notifyTenderApplicationSubmitted({ tender, vendor, application }) {
+  const adminTo = getAdminEmail();
+  const baseUrl = getClientUrl();
+  const tasks = [];
+
+  if (adminTo) {
+    tasks.push(
+      sendEmail({
+        to: adminTo,
+        replyTo: vendor?.email,
+        subject: `[TENDER QUOTATION] ${tender.tenderRef} — ₹${Number(application.quotationAmount || 0).toLocaleString('en-IN')} by ${vendor?.companyName || vendor?.contactPerson}`,
+        text: `New quotation submitted for ${tender.title} (${tender.tenderRef}) by ${vendor?.contactPerson} (${vendor?.email}): ₹${application.quotationAmount}, Est. time: ${application.completionTime}.`,
+        html: wrapLayout('New Vendor Quotation Submitted', `
+          <p><strong>Tender:</strong> ${escapeHtml(tender.title)} (${escapeHtml(tender.tenderRef)})</p>
+          <p><strong>Vendor:</strong> ${escapeHtml(vendor?.companyName || vendor?.contactPerson)} (${escapeHtml(vendor?.contactPerson)})</p>
+          <p><strong>Quoted Amount:</strong> ₹${Number(application.quotationAmount || 0).toLocaleString('en-IN')}</p>
+          <p><strong>Completion Time:</strong> ${escapeHtml(application.completionTime)}</p>
+          <p style="margin-top:16px;"><a href="${baseUrl}/admin/tenders/${tender._id}" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">Compare Quotations</a></p>
+        `),
+      })
+    );
+  }
+
+  if (vendor?.email) {
+    tasks.push(
+      sendEmail({
+        to: vendor.email,
+        subject: `Quotation Submitted: ${tender.title} (${tender.tenderRef}) | Neevevara`,
+        html: wrapLayout('Quotation Submission Confirmed', `
+          <p>Dear ${escapeHtml(vendor.contactPerson || vendor.companyName)},</p>
+          <p>We have received your quotation for <strong>${escapeHtml(tender.title)}</strong> (${escapeHtml(tender.tenderRef)}).</p>
+          <p><strong>Quoted Amount:</strong> ₹${Number(application.quotationAmount || 0).toLocaleString('en-IN')} &bull; <strong>Est. Time:</strong> ${escapeHtml(application.completionTime)}</p>
+          <p style="margin-top:16px;"><a href="${baseUrl}/vendors/dashboard" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">Track Application Status</a></p>
+        `),
+      })
+    );
+  }
+
+  return dispatchNonBlocking(Promise.allSettled(tasks), 'TenderApplicationSubmitted');
+}
+
+export function notifyTenderApplicationStatus({ tender, vendor, application }) {
+  if (!vendor?.email) return Promise.resolve();
+  const baseUrl = getClientUrl();
+  const statusLabel = String(application.status || '').replace(/-/g, ' ').toUpperCase();
+  return dispatchNonBlocking(
+    sendEmail({
+      to: vendor.email,
+      subject: `Tender Application ${statusLabel}: ${tender.title} (${tender.tenderRef})`,
+      text: `Dear ${vendor.contactPerson || vendor.companyName},\n\nYour quotation status for ${tender.title} (${tender.tenderRef}) is now: ${statusLabel}.${application.adminNote ? `\nNote: ${application.adminNote}` : ''}`,
+      html: wrapLayout('Tender Application Status Update', `
+        <p>Dear ${escapeHtml(vendor.contactPerson || vendor.companyName)},</p>
+        <p>Your application status for <strong>${escapeHtml(tender.title)}</strong> (${escapeHtml(tender.tenderRef)}) has been updated to: <strong>${escapeHtml(statusLabel)}</strong>.</p>
+        ${application.adminNote ? `<p><strong>Admin Note:</strong> ${escapeHtml(application.adminNote)}</p>` : ''}
+        <p style="margin-top:16px;"><a href="${baseUrl}/vendors/dashboard" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">Open Vendor Portal</a></p>
+      `),
+    }),
+    'TenderApplicationStatus'
+  );
+}
+
+export function notifyVendorProjectUpdated({ vendor, project, update }) {
+  if (!vendor?.email) return Promise.resolve();
+  const baseUrl = getClientUrl();
+  const stageLabel = String(update?.status || project.status || '').replace(/-/g, ' ').toUpperCase();
+  return dispatchNonBlocking(
+    sendEmail({
+      to: vendor.email,
+      subject: `Project Update (${project.projectCode}): ${update?.title || stageLabel} | Neevevara`,
+      text: `Dear ${vendor.contactPerson || vendor.companyName},\n\nProject "${project.title}" (${project.projectCode}) stage updated to ${stageLabel}: ${update?.title || ''}\n${update?.note || ''}`,
+      html: wrapLayout('Vendor Project Progress Update', `
+        <p>Dear ${escapeHtml(vendor.contactPerson || vendor.companyName)},</p>
+        <p>An update has been posted on your project <strong>${escapeHtml(project.title)}</strong> (${escapeHtml(project.projectCode)}):</p>
+        <table border="0" cellpadding="6" style="width:100%;border-collapse:collapse;">
+          <tr><td style="color:#6B6B67;width:140px;"><strong>Stage:</strong></td><td>${escapeHtml(stageLabel)}</td></tr>
+          <tr><td style="color:#6B6B67;"><strong>Title:</strong></td><td>${escapeHtml(update?.title || stageLabel)}</td></tr>
+          ${update?.note ? `<tr><td style="color:#6B6B67;vertical-align:top;"><strong>Details:</strong></td><td>${escapeHtml(update.note)}</td></tr>` : ''}
+        </table>
+        <p style="margin-top:16px;"><a href="${baseUrl}/vendors/dashboard" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">Open Project Workspace</a></p>
+      `),
+    }),
+    'VendorProjectUpdated'
+  );
+}
+
+export function notifyVendorProjectDocumentAdded({ vendor, project, document, uploadedByRole }) {
+  const baseUrl = getClientUrl();
+  if (uploadedByRole === 'vendor') {
+    const adminTo = getAdminEmail();
+    if (!adminTo) return Promise.resolve();
+    return dispatchNonBlocking(
+      sendEmail({
+        to: adminTo,
+        replyTo: vendor?.email,
+        subject: `[VENDOR DOC] ${project.projectCode}: ${document.title}`,
+        html: wrapLayout('Vendor Uploaded Project Document', `
+          <p><strong>Project:</strong> ${escapeHtml(project.title)} (${escapeHtml(project.projectCode)})</p>
+          <p><strong>Vendor:</strong> ${escapeHtml(vendor?.companyName || vendor?.contactPerson || 'Vendor')}</p>
+          <p><strong>Document:</strong> ${escapeHtml(document.title)} (${escapeHtml(document.category)})</p>
+          <p style="margin-top:16px;"><a href="${baseUrl}/admin/vendor-projects/${project._id}" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">View in Project Workspace</a></p>
+        `),
+      }),
+      'VendorDocToAdmin'
+    );
+  }
+  if (!vendor?.email) return Promise.resolve();
+  return dispatchNonBlocking(
+    sendEmail({
+      to: vendor.email,
+      subject: `New Project Document Shared (${project.projectCode}): ${document.title} | Neevevara`,
+      html: wrapLayout('New Document / Agreement Shared', `
+        <p>Dear ${escapeHtml(vendor.contactPerson || vendor.companyName)},</p>
+        <p>Neevevara uploaded <strong>${escapeHtml(document.title)}</strong> (${escapeHtml(document.category)}) to your project <strong>${escapeHtml(project.title)}</strong> (${escapeHtml(project.projectCode)}).</p>
+        <p style="margin-top:16px;"><a href="${baseUrl}/vendors/dashboard" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">Open Agreements &amp; Documents</a></p>
+      `),
+    }),
+    'VendorDocToVendor'
+  );
+}
+
+export function notifyVendorProjectMessage({ vendor, project, message, senderRole }) {
+  const baseUrl = getClientUrl();
+  if (senderRole === 'vendor') {
+    const adminTo = getAdminEmail();
+    if (!adminTo) return Promise.resolve();
+    return dispatchNonBlocking(
+      sendEmail({
+        to: adminTo,
+        replyTo: vendor?.email,
+        subject: `[VENDOR MESSAGE] ${project.projectCode} — ${vendor?.companyName || vendor?.contactPerson}`,
+        html: wrapLayout('New Message from Vendor', `
+          <p><strong>Project:</strong> ${escapeHtml(project.title)} (${escapeHtml(project.projectCode)})</p>
+          <p><strong>Sender:</strong> ${escapeHtml(message.senderName)}</p>
+          ${message.text ? `<div style="background:#FAF9F6;padding:12px;border-left:3px solid #07558F;">${escapeHtml(message.text)}</div>` : '<p><em>Attachment(s) sent.</em></p>'}
+          <p style="margin-top:16px;"><a href="${baseUrl}/admin/vendor-projects/${project._id}" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">Reply in Admin Workspace</a></p>
+        `),
+      }),
+      'VendorMsgToAdmin'
+    );
+  }
+  if (!vendor?.email) return Promise.resolve();
+  return dispatchNonBlocking(
+    sendEmail({
+      to: vendor.email,
+      subject: `New Message on ${project.projectCode}: ${project.title} | Neevevara`,
+      html: wrapLayout('New Project Message from Neevevara', `
+        <p>Dear ${escapeHtml(vendor.contactPerson || vendor.companyName)},</p>
+        <p><strong>${escapeHtml(message.senderName)}</strong> sent a message regarding <strong>${escapeHtml(project.title)}</strong> (${escapeHtml(project.projectCode)}):</p>
+        ${message.text ? `<div style="background:#FAF9F6;padding:12px;border-left:3px solid #07558F;">${escapeHtml(message.text)}</div>` : '<p><em>Attachment(s) shared in workspace.</em></p>'}
+        <p style="margin-top:16px;"><a href="${baseUrl}/vendors/dashboard" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">View &amp; Reply</a></p>
+      `),
+    }),
+    'VendorMsgToVendor'
+  );
+}
+
+// ── 11. Extended Customer Project CRM Lifecycle Emails ───────────────────────
+export function notifyCustomerProjectCreated({ customer, project }) {
+  const adminTo = getAdminEmail();
+  const baseUrl = getClientUrl();
+  const tasks = [];
+
+  if (adminTo) {
+    tasks.push(
+      sendEmail({
+        to: adminTo,
+        replyTo: customer?.email,
+        subject: `[NEW CLIENT PROJECT] ${project.orderCode}: ${project.title} — ${customer?.fullName}`,
+        text: `New customer project request ${project.orderCode} from ${customer?.fullName} (${customer?.email}, ${project.contactPhone}) at ${project.location}.`,
+        html: wrapLayout('New Customer Service / Project Request', `
+          <table border="0" cellpadding="6" style="width:100%;border-collapse:collapse;">
+            <tr><td style="color:#6B6B67;width:140px;"><strong>Order Code:</strong></td><td>${escapeHtml(project.orderCode)}</td></tr>
+            <tr><td style="color:#6B6B67;"><strong>Customer:</strong></td><td>${escapeHtml(customer?.fullName)} (${escapeHtml(customer?.email)})</td></tr>
+            <tr><td style="color:#6B6B67;"><strong>Phone:</strong></td><td>${escapeHtml(project.contactPhone || customer?.phone)}</td></tr>
+            <tr><td style="color:#6B6B67;"><strong>Service:</strong></td><td>${escapeHtml(project.serviceName)}</td></tr>
+            <tr><td style="color:#6B6B67;"><strong>Project:</strong></td><td>${escapeHtml(project.title)}</td></tr>
+            <tr><td style="color:#6B6B67;"><strong>Location:</strong></td><td>${escapeHtml(project.location)}</td></tr>
+          </table>
+          <div style="background:#FAF9F6;padding:12px;border-left:3px solid #07558F;margin-top:12px;">${escapeHtml(project.description)}</div>
+          <p style="margin-top:16px;"><a href="${baseUrl}/admin/customer-projects/${project._id}" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">Review &amp; Prepare Quotation</a></p>
+        `),
+      })
+    );
+  }
+
+  if (customer?.email) {
+    tasks.push(
+      sendEmail({
+        to: customer.email,
+        subject: `Request Received (${project.orderCode}): ${project.title} | Neevevara`,
+        html: wrapLayout('Service Request Received', `
+          <p>Dear ${escapeHtml(customer.fullName)},</p>
+          <p>Thank you for submitting your project request <strong>${escapeHtml(project.title)}</strong> (Order Ref: <strong>${escapeHtml(project.orderCode)}</strong>).</p>
+          <p>Our engineering team is reviewing your scope and will send you a quotation shortly. You will receive email updates for every milestone.</p>
+          <p style="margin-top:16px;"><a href="${baseUrl}/customer/dashboard" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">Track Your Request</a></p>
+        `),
+      })
+    );
+  }
+
+  return dispatchNonBlocking(Promise.allSettled(tasks), 'CustomerProjectCreated');
+}
+
+export function notifyCustomerQuotationConfirmedToAdmin({ customer, project, note = '' }) {
+  const adminTo = getAdminEmail();
+  if (!adminTo) return Promise.resolve();
+  const baseUrl = getClientUrl();
+  return dispatchNonBlocking(
+    sendEmail({
+      to: adminTo,
+      replyTo: customer?.email,
+      subject: `[PROJECT CONFIRMED] ${project.orderCode}: ${project.title} — ${customer?.fullName}`,
+      html: wrapLayout('Customer Confirmed Quotation', `
+        <p><strong>${escapeHtml(customer?.fullName)}</strong> has confirmed the quotation for <strong>${escapeHtml(project.title)}</strong> (${escapeHtml(project.orderCode)}).</p>
+        ${project.quotedAmount ? `<p><strong>Confirmed Amount:</strong> ₹${Number(project.quotedAmount).toLocaleString('en-IN')}</p>` : ''}
+        ${note ? `<p><strong>Customer Note:</strong> ${escapeHtml(note)}</p>` : ''}
+        <p style="margin-top:16px;"><a href="${baseUrl}/admin/customer-projects/${project._id}" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">Open Project Console</a></p>
+      `),
+    }),
+    'CustomerQuotationConfirmedAdmin'
+  );
+}
+
+export function notifyCustomerProjectStageUpdated({ customer, project, update }) {
+  if (!customer?.email) return Promise.resolve();
+  const baseUrl = getClientUrl();
+  const stageLabel = String(update?.status || project.status || '').replace(/-/g, ' ').toUpperCase();
+  return dispatchNonBlocking(
+    sendEmail({
+      to: customer.email,
+      subject: `Project Progress (${project.orderCode}): ${update?.title || stageLabel} | Neevevara`,
+      text: `Dear ${customer.fullName},\n\nYour project "${project.title}" (${project.orderCode}) stage is now ${stageLabel}.\n${update?.title ? `Milestone: ${update.title}\n` : ''}${update?.note || ''}\nView tracker: ${baseUrl}/customer/dashboard`,
+      html: wrapLayout('Project Progress Update', `
+        <p>Dear ${escapeHtml(customer.fullName)},</p>
+        <p>There is a new update on your project <strong>${escapeHtml(project.title)}</strong> (${escapeHtml(project.orderCode)}):</p>
+        <table border="0" cellpadding="6" style="width:100%;border-collapse:collapse;">
+          <tr><td style="color:#6B6B67;width:140px;"><strong>Progress Stage:</strong></td><td><strong>${escapeHtml(stageLabel)}</strong></td></tr>
+          <tr><td style="color:#6B6B67;"><strong>Milestone:</strong></td><td>${escapeHtml(update?.title || stageLabel)}</td></tr>
+          ${update?.note ? `<tr><td style="color:#6B6B67;vertical-align:top;"><strong>Details:</strong></td><td>${escapeHtml(update.note)}</td></tr>` : ''}
+        </table>
+        <p style="margin-top:16px;"><a href="${baseUrl}/customer/dashboard" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">View Live Project Tracker</a></p>
+      `),
+    }),
+    'CustomerProjectStageUpdated'
+  );
+}
+
+export function notifyCustomerPaymentRequested({ customer, project, paymentRequest }) {
+  if (!customer?.email) return Promise.resolve();
+  const baseUrl = getClientUrl();
+  const dueText = paymentRequest.dueDate
+    ? new Date(paymentRequest.dueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+    : '';
+  return dispatchNonBlocking(
+    sendEmail({
+      to: customer.email,
+      subject: `Payment Request (${paymentRequest.paymentRef}): ₹${Number(paymentRequest.amount || 0).toLocaleString('en-IN')} | Neevevara`,
+      html: wrapLayout('Project Payment Request', `
+        <p>Dear ${escapeHtml(customer.fullName)},</p>
+        <p>Neevevara Private Limited has raised a payment request for <strong>${escapeHtml(project.title)}</strong> (${escapeHtml(project.orderCode)}):</p>
+        <table border="0" cellpadding="6" style="width:100%;border-collapse:collapse;">
+          <tr><td style="color:#6B6B67;width:140px;"><strong>Reference:</strong></td><td>${escapeHtml(paymentRequest.paymentRef)}</td></tr>
+          <tr><td style="color:#6B6B67;"><strong>Amount:</strong></td><td><strong>₹${Number(paymentRequest.amount || 0).toLocaleString('en-IN')}</strong></td></tr>
+          <tr><td style="color:#6B6B67;"><strong>Description:</strong></td><td>${escapeHtml(paymentRequest.description)}</td></tr>
+          ${dueText ? `<tr><td style="color:#6B6B67;"><strong>Due Date:</strong></td><td>${escapeHtml(dueText)}</td></tr>` : ''}
+        </table>
+        <p style="margin-top:16px;"><a href="${baseUrl}/customer/dashboard" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">Pay Online or Upload Payment Slip</a></p>
+      `),
+    }),
+    'CustomerPaymentRequested'
+  );
+}
+
+export function notifyCustomerPaymentSubmitted({ customer, project, payment }) {
+  const adminTo = getAdminEmail();
+  const baseUrl = getClientUrl();
+  const tasks = [];
+
+  if (adminTo) {
+    tasks.push(
+      sendEmail({
+        to: adminTo,
+        replyTo: customer?.email,
+        subject: `[CUSTOMER PAYMENT] ₹${Number(payment.amount || 0).toLocaleString('en-IN')} (${payment.status}) — ${project.orderCode}`,
+        html: wrapLayout('Customer Payment Recorded', `
+          <p><strong>Project:</strong> ${escapeHtml(project.title)} (${escapeHtml(project.orderCode)})</p>
+          <p><strong>Customer:</strong> ${escapeHtml(customer?.fullName)} (${escapeHtml(customer?.email)})</p>
+          <p><strong>Payment Ref:</strong> ${escapeHtml(payment.paymentRef)} &bull; <strong>Method:</strong> ${escapeHtml(payment.paymentMethod)}</p>
+          <p><strong>Amount:</strong> ₹${Number(payment.amount || 0).toLocaleString('en-IN')} &bull; <strong>Status:</strong> ${escapeHtml(payment.status)}</p>
+          ${payment.transactionRef ? `<p><strong>UTR / Txn ID:</strong> ${escapeHtml(payment.transactionRef)}</p>` : ''}
+          <p style="margin-top:16px;"><a href="${baseUrl}/admin/customer-projects/${project._id}" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">Verify Payment in Admin Console</a></p>
+        `),
+      })
+    );
+  }
+
+  if (customer?.email) {
+    tasks.push(
+      sendEmail({
+        to: customer.email,
+        subject: `Payment ${payment.status === 'verified' ? 'Confirmed' : 'Submitted for Verification'}: ${payment.paymentRef} | Neevevara`,
+        html: wrapLayout('Payment Details Recorded', `
+          <p>Dear ${escapeHtml(customer.fullName)},</p>
+          <p>Your payment of <strong>₹${Number(payment.amount || 0).toLocaleString('en-IN')}</strong> (${escapeHtml(payment.paymentRef)}) for <strong>${escapeHtml(project.title)}</strong> has been recorded with status: <strong>${escapeHtml(payment.status)}</strong>.</p>
+          <p style="margin-top:16px;"><a href="${baseUrl}/customer/dashboard" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">View Payment Ledger</a></p>
+        `),
+      })
+    );
+  }
+
+  return dispatchNonBlocking(Promise.allSettled(tasks), 'CustomerPaymentSubmitted');
+}
+
+export function notifyCustomerDocumentAdded({ customer, project, document, uploadedByRole }) {
+  const baseUrl = getClientUrl();
+  if (uploadedByRole === 'customer') {
+    const adminTo = getAdminEmail();
+    if (!adminTo) return Promise.resolve();
+    return dispatchNonBlocking(
+      sendEmail({
+        to: adminTo,
+        replyTo: customer?.email,
+        subject: `[CLIENT DOCUMENT] ${project.orderCode}: ${document.title}`,
+        html: wrapLayout('Customer Uploaded Document / Agreement', `
+          <p><strong>Project:</strong> ${escapeHtml(project.title)} (${escapeHtml(project.orderCode)})</p>
+          <p><strong>Customer:</strong> ${escapeHtml(customer?.fullName)} (${escapeHtml(customer?.email)})</p>
+          <p><strong>Document:</strong> ${escapeHtml(document.title)} (${escapeHtml(document.category)})</p>
+          <p style="margin-top:16px;"><a href="${baseUrl}/admin/customer-projects/${project._id}" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">View Document</a></p>
+        `),
+      }),
+      'CustomerDocToAdmin'
+    );
+  }
+  if (!customer?.email) return Promise.resolve();
+  return dispatchNonBlocking(
+    sendEmail({
+      to: customer.email,
+      subject: `New Document Shared (${project.orderCode}): ${document.title} | Neevevara`,
+      html: wrapLayout('New Document / Agreement Added', `
+        <p>Dear ${escapeHtml(customer.fullName)},</p>
+        <p>Neevevara uploaded <strong>${escapeHtml(document.title)}</strong> (${escapeHtml(document.category)}) to your project <strong>${escapeHtml(project.title)}</strong> (${escapeHtml(project.orderCode)}).</p>
+        <p style="margin-top:16px;"><a href="${baseUrl}/customer/dashboard" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">View in Customer Portal</a></p>
+      `),
+    }),
+    'CustomerDocToCustomer'
+  );
+}
+
+export function notifyCustomerProjectMessage({ customer, project, message, senderRole }) {
+  const baseUrl = getClientUrl();
+  if (senderRole === 'customer') {
+    const adminTo = getAdminEmail();
+    if (!adminTo) return Promise.resolve();
+    return dispatchNonBlocking(
+      sendEmail({
+        to: adminTo,
+        replyTo: customer?.email,
+        subject: `[CLIENT MESSAGE] ${project.orderCode} — ${customer?.fullName}`,
+        html: wrapLayout('New Message from Customer', `
+          <p><strong>Project:</strong> ${escapeHtml(project.title)} (${escapeHtml(project.orderCode)})</p>
+          <p><strong>Customer:</strong> ${escapeHtml(customer?.fullName)} (${escapeHtml(customer?.email)})</p>
+          ${message.text ? `<div style="background:#FAF9F6;padding:12px;border-left:3px solid #07558F;">${escapeHtml(message.text)}</div>` : '<p><em>Attachment(s) sent.</em></p>'}
+          <p style="margin-top:16px;"><a href="${baseUrl}/admin/customer-projects/${project._id}" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">Reply to Customer</a></p>
+        `),
+      }),
+      'CustomerMsgToAdmin'
+    );
+  }
+  if (!customer?.email) return Promise.resolve();
+  return dispatchNonBlocking(
+    sendEmail({
+      to: customer.email,
+      subject: `New Message on ${project.orderCode}: ${project.title} | Neevevara`,
+      html: wrapLayout('New Message from Neevevara Engineering Team', `
+        <p>Dear ${escapeHtml(customer.fullName)},</p>
+        <p><strong>${escapeHtml(message.senderName)}</strong> sent a message on your project <strong>${escapeHtml(project.title)}</strong> (${escapeHtml(project.orderCode)}):</p>
+        ${message.text ? `<div style="background:#FAF9F6;padding:12px;border-left:3px solid #07558F;">${escapeHtml(message.text)}</div>` : '<p><em>Attachment(s) shared.</em></p>'}
+        <p style="margin-top:16px;"><a href="${baseUrl}/customer/dashboard" style="background:#07558F;color:#fff;padding:10px 18px;text-decoration:none;border-radius:4px;font-weight:bold;">View &amp; Reply</a></p>
+      `),
+    }),
+    'CustomerMsgToCustomer'
   );
 }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import adminApi from '../../utils/adminApi';
 import MediaLibrary from '../../components/admin/MediaLibrary';
 
@@ -66,7 +66,7 @@ const TestimonialEditor = ({ testimonialId, onBack, onSaved }) => {
           isFeatured: d.isFeatured ?? false,
         });
         setLastUpdatedAt(d.updatedAt);
-      } catch (err) {
+      } catch {
         setApiError('Failed to load testimonial. Please go back and try again.');
       } finally {
         setLoading(false);
@@ -320,7 +320,6 @@ const TestimonialsList = ({ onCreate, onEdit }) => {
   const searchTimer = useRef(null);
 
   const fetchItems = useCallback(async (pageNum = 1, q = search) => {
-    setLoading(true);
     setError('');
     try {
       const params = { page: pageNum, limit: 20 };
@@ -330,14 +329,33 @@ const TestimonialsList = ({ onCreate, onEdit }) => {
       setTotal(res.data.total);
       setPage(res.data.page);
       setPages(res.data.pages);
-    } catch (err) {
+    } catch {
       setError('Failed to load testimonials.');
     } finally {
       setLoading(false);
     }
   }, [search]);
 
-  useEffect(() => { fetchItems(1); }, [fetchItems]);
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const params = { page: 1, limit: 20 };
+        if (search.trim()) params.search = search.trim();
+        const res = await adminApi.get(`${API}/testimonials/admin`, { params });
+        if (!active) return;
+        setItems(res.data.items);
+        setTotal(res.data.total);
+        setPage(res.data.page);
+        setPages(res.data.pages);
+      } catch {
+        if (active) setError('Failed to load testimonials.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [search]);
 
   const handleSearchChange = (val) => {
     setSearch(val);
@@ -350,7 +368,7 @@ const TestimonialsList = ({ onCreate, onEdit }) => {
       // Toggle approval via PUT
       await adminApi.put(`${API}/testimonials/${t._id}`, { ...t, isApproved: !t.isApproved });
       fetchItems(page);
-    } catch (err) {
+    } catch {
       setError('Action failed.');
     }
   };
@@ -360,7 +378,7 @@ const TestimonialsList = ({ onCreate, onEdit }) => {
     try {
       await adminApi.delete(`${API}/testimonials/${t._id}`);
       fetchItems(page);
-    } catch (err) {
+    } catch {
       setError('Delete failed.');
     }
   };

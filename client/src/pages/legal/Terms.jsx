@@ -68,7 +68,7 @@ export default function Terms() {
                 Estimates &amp; Rate Analysis Disclaimers
               </h2>
               <p>
-                Any preliminary project estimation tools, cost calculators, or CPWD Delhi Schedule of Rates (DSR) rates presented on this website (including the <Link to="/estimate" className="text-brand-blue underline font-semibold">Cost Estimator</Link>) are strictly indicative and non-binding.
+                Any preliminary project estimation tools, cost calculators, or standard indicative rate schedules presented on this website (including the <Link to="/estimate" className="text-brand-blue underline font-semibold">Cost Estimator</Link>) are strictly indicative and non-binding.
               </p>
               <ul className="list-disc pl-5 space-y-1 text-soft-grey">
                 <li>Material market rates, transportation costs, soil conditions, and municipal regulations vary significantly by district.</li>

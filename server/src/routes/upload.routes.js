@@ -70,6 +70,56 @@ async function persistMediaAsset({ result, context, originalname, mimeType, uplo
 // ══ ADMIN ROUTES ═════════════════════════════════════════════
 
 const IMAGE_CONTEXTS = ['serviceImage', 'projectImage', 'teamPhoto', 'galleryMedia'];
+const DOCUMENT_CONTEXTS = [
+  'supportingDoc',
+  'vendorDocument',
+  'tenderDocument',
+  'projectDocument',
+  'paymentReceipt',
+  'customerDocument',
+];
+
+router.post(
+  '/document',
+  protect,
+  requireRole('admin', 'superadmin', 'editor'),
+  adminUploadLimiter,
+  multerUpload.single('file'),
+  (req, res, next) => {
+    const ctx = req.body.context || 'projectDocument';
+    if (!DOCUMENT_CONTEXTS.includes(ctx)) {
+      return res.status(400).json({ error: `context must be one of: ${DOCUMENT_CONTEXTS.join(', ')}` });
+    }
+    req.body.context = ctx;
+    validateUpload(ctx)(req, res, next);
+  },
+  asyncHandler(async (req, res) => {
+    const context = req.body.context || 'projectDocument';
+    const mimeType = req.detectedMimeType || req.file.mimetype;
+    try {
+      const result = await uploadToCloudinary(req.file.buffer, context, req.file.originalname);
+      const asset = await persistMediaAsset({
+        result,
+        context,
+        originalname: req.file.originalname,
+        mimeType,
+        uploadedBy: req.user._id,
+      });
+      return res.status(201).json({
+        success: true,
+        url: result.secure_url,
+        publicId: result.public_id,
+        assetId: asset._id,
+        originalName: req.file.originalname,
+        mimeType,
+        sizeBytes: result.bytes,
+      });
+    } catch (err) {
+      console.error('Document upload failed:', err);
+      return res.status(500).json({ error: 'Upload failed. Please try again.' });
+    }
+  })
+);
 
 router.post(
   '/image',
@@ -216,7 +266,11 @@ router.delete(
       // Step 1: Attempt to destroy on Cloudinary.
       // We wrap this in a try/catch because API keys with restricted permissions
       // will throw 403 on delete. We still want to remove the DB record so the CMS doesn't get stuck.
-      const resourceType = asset.mimeType?.startsWith('video/') ? 'video' : 'image';
+      const resourceType = asset.mimeType?.startsWith('video/')
+        ? 'video'
+        : asset.url?.includes('/raw/upload/')
+          ? 'raw'
+          : 'image';
       try {
         await cloudinary.uploader.destroy(asset.publicId, { resource_type: resourceType });
       } catch (cloudErr) {

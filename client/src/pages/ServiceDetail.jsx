@@ -27,7 +27,7 @@ const CATEGORY_METRICS = {
     { label: 'Warranty', value: 'Structural', sub: 'Full Turnkey Handover' },
   ],
   'building-repair-maintenance': [
-    { label: 'Standard Code', value: 'CPWD / IS 15988', sub: 'Seismic & Structural Retrofitting' },
+    { label: 'Standard Code', value: 'IS 15988', sub: 'Seismic & Structural Retrofitting' },
     { label: 'Response SLA', value: '< 24 Hours', sub: 'Critical Structural Interventions' },
     { label: 'Warranty Backing', value: 'Up to 10 Yrs', sub: 'Elastomeric & Injection Grouting' },
     { label: 'Safety Record', value: 'Zero LTI', sub: 'Continuous HSE Compliance' },
@@ -45,7 +45,7 @@ const CATEGORY_METRICS = {
     { label: 'Warranty', value: 'Long-Term', sub: 'Custom Furniture Manufacturing' },
   ],
   'project-management-consultancy': [
-    { label: 'Framework', value: 'FIDIC / CPWD', sub: 'Contract Governance' },
+    { label: 'Framework', value: 'FIDIC / NBC', sub: 'Contract Governance' },
     { label: 'Scheduling', value: 'CPM / PERT', sub: 'Critical Path Method' },
     { label: 'Billing Audit', value: 'Independent', sub: 'BOQ Reconciliation' },
     { label: 'Certification', value: 'Chartered Eng.', sub: 'Milestone Sign-Off' },
@@ -68,7 +68,7 @@ const EXECUTION_STAGES = {
   ],
   'building-repair-maintenance': [
     { code: 'AUDIT', title: 'Diagnostic Survey', desc: 'Rebound hammer, moisture profiling, ultrasonic pulse velocity, and crack pattern telemetry.' },
-    { code: 'SPECIFY', title: 'BOQ & Material Select', desc: 'Detailed itemized schedule adhering to CPWD specifications and ASTM chemical standards.' },
+    { code: 'SPECIFY', title: 'BOQ & Material Select', desc: 'Detailed itemized schedule adhering to approved engineering specifications and ASTM chemical standards.' },
     { code: 'EXECUTE', title: 'Calibrated Application', desc: 'Pressure grouting, micro-concreting, surface priming, and line laying under resident site engineers.' },
     { code: 'VALIDATE', title: 'Sign-off & Warranty', desc: 'Core shear testing, ponding leak tests, thermal scans, and formal multi-year warranty deeds.' },
   ],
@@ -229,7 +229,7 @@ const ServiceDetail = () => {
               to="/estimate"
               className="inline-flex items-center gap-1.5 text-xs font-bold text-[#07558F] hover:text-[#111822] transition mt-0.5"
             >
-              <span>Need a cost estimate? Explore DSR rates</span>
+              <span>Need a cost estimate? Explore construction rates</span>
               <FiArrowRight size={12} />
             </Link>
             <span className="text-[11px] font-mono text-[#6B6B67]">
@@ -491,10 +491,10 @@ const ServiceDetail = () => {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 className="font-display text-lg font-bold text-[#111822]">
-                  DSR Reference Rates ({serviceDsrInfo.rateBasis})
+                  Indicative Service Rates
                 </h3>
                 <p className="text-xs text-[#6B6B67] mt-0.5">
-                  Indicative service rates based on verified CPWD DSR 2023 schedules. Final estimates are shared after site inspection.
+                  Indicative service rates for preliminary planning. Final estimates are shared after site inspection.
                 </p>
               </div>
               <Link
@@ -508,7 +508,7 @@ const ServiceDetail = () => {
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#FAF9F6] border-b border-[#E5E3DC] text-[#6B6B67] uppercase">
                   <tr>
-                    <th className="p-3">DSR Code</th>
+                    <th className="p-3">Item Code</th>
                     <th className="p-3">Work Item</th>
                     <th className="p-3">Unit</th>
                     <th className="p-3 text-right">Indicative Rate</th>

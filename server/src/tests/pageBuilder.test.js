@@ -6,6 +6,7 @@ import { describe, test, expect, beforeAll, afterAll, beforeEach } from 'vitest'
 import app from '../app.js';
 import User from '../models/User.js';
 import DynamicPage from '../models/DynamicPage.js';
+import NavItem from '../models/NavItem.js';
 
 let mongod;
 let adminToken;
@@ -22,7 +23,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await Promise.all([User.deleteMany({}), DynamicPage.deleteMany({})]);
+  await Promise.all([User.deleteMany({}), DynamicPage.deleteMany({}), NavItem.deleteMany({})]);
 
   const adminUser = await User.create({
     name: 'Page Admin',
@@ -110,8 +111,10 @@ describe('Dynamic Page Builder & Navigation Management', () => {
 
     const draftNav = await request(app).get('/api/pages/public/nav');
     expect(draftNav.status).toBe(200);
-    expect(draftNav.body.data.main).toHaveLength(0);
-    expect(draftNav.body.data.more).toHaveLength(0);
+    expect(draftNav.body.data.main.some((i) => i.to === '/turnkey-overview')).toBe(false);
+    expect(draftNav.body.data.more.some((i) => i.to === '/turnkey-overview')).toBe(false);
+    // Core navigation items are also dynamic
+    expect(draftNav.body.data.main.some((i) => i.key === 'home')).toBe(true);
 
     // Publish page -> visible publicly and inside main nav
     const pubRes = await request(app)
@@ -126,8 +129,7 @@ describe('Dynamic Page Builder & Navigation Management', () => {
     expect(livePublic.body.data.sections).toHaveLength(6);
 
     const mainNav = await request(app).get('/api/pages/public/nav');
-    expect(mainNav.body.data.main).toHaveLength(1);
-    expect(mainNav.body.data.main[0].to).toBe('/turnkey-overview');
+    expect(mainNav.body.data.main.some((i) => i.to === '/turnkey-overview')).toBe(true);
 
     // Navigation Management moves page from main to more dropdown independently
     const moveRes = await request(app)
@@ -142,9 +144,48 @@ describe('Dynamic Page Builder & Navigation Management', () => {
     expect(moveRes.status).toBe(200);
 
     const moreNav = await request(app).get('/api/pages/public/nav');
-    expect(moreNav.body.data.main).toHaveLength(0);
-    expect(moreNav.body.data.more).toHaveLength(1);
-    expect(moreNav.body.data.more[0].label).toBe('Turnkey Guide');
+    expect(moreNav.body.data.main.some((i) => i.to === '/turnkey-overview')).toBe(false);
+    const movedItem = moreNav.body.data.more.find((i) => i.to === '/turnkey-overview');
+    expect(movedItem).toBeDefined();
+    expect(movedItem.label).toBe('Turnkey Guide');
+
+    // Core navigation items can be renamed, reordered, and moved
+    const adminNavList = await request(app)
+      .get('/api/pages/admin/nav-items')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminNavList.status).toBe(200);
+    const homeNav = adminNavList.body.data.find((i) => i.key === 'home');
+    expect(homeNav).toBeDefined();
+
+    const renameRes = await request(app)
+      .put(`/api/pages/admin/nav-items/${homeNav._id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ label: 'Start Here', order: 10 });
+    expect(renameRes.status).toBe(200);
+
+    const updatedPublicNav = await request(app).get('/api/pages/public/nav');
+    expect(updatedPublicNav.body.data.main.find((i) => i.key === 'home')?.label).toBe('Start Here');
+
+    // Reorder & remove a core nav item completely ("decide it will exist or not")
+    const aboutNav = adminNavList.body.data.find((i) => i.key === 'about');
+    const reorderRes = await request(app)
+      .put('/api/pages/admin/nav-items/reorder')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        items: [
+          { id: aboutNav._id, order: 1, placement: 'main' },
+          { id: homeNav._id, order: 2, placement: 'main' },
+        ],
+      });
+    expect(reorderRes.status).toBe(200);
+
+    const delNavRes = await request(app)
+      .delete(`/api/pages/admin/nav-items/${aboutNav._id}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(delNavRes.status).toBe(200);
+
+    const afterDeleteNav = await request(app).get('/api/pages/public/nav');
+    expect(afterDeleteNav.body.data.main.some((i) => i.key === 'about')).toBe(false);
   });
 
   test('rejects reserved slugs, unsupported section types, and unsafe javascript button URLs', async () => {
@@ -180,5 +221,58 @@ describe('Dynamic Page Builder & Navigation Management', () => {
         ],
       });
     expect(unsafeUrlRes.status).toBe(400);
+  });
+
+  test('supports Custom Form section creation, validation, and public submission into Enquiry', async () => {
+    const createRes = await request(app)
+      .post('/api/pages/admin')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Site Soil Audit Request',
+        slug: 'site-soil-audit',
+        status: 'published',
+        sections: [
+          {
+            id: 'form_sec_1',
+            type: 'form',
+            heading: 'Request Soil Inspection',
+            submitLabel: 'Send Audit Request',
+            successMessage: 'Audit request recorded!',
+            formFields: [
+              { id: 'f_name', label: 'Full Name', type: 'text', required: true },
+              { id: 'f_email', label: 'Email Address', type: 'email', required: true },
+              { id: 'f_phone', label: 'Phone Number', type: 'phone', required: false },
+              { id: 'f_type', label: 'Plot Type', type: 'select', required: true, options: ['Residential', 'Commercial'] },
+            ],
+          },
+        ],
+      });
+    expect(createRes.status).toBe(201);
+    expect(createRes.body.data.sections[0].type).toBe('form');
+    expect(createRes.body.data.sections[0].formFields.length).toBe(4);
+
+    // Rejects missing required field
+    const missingRes = await request(app)
+      .post('/api/pages/public/site-soil-audit/submit')
+      .send({
+        sectionId: 'form_sec_1',
+        values: { f_name: 'Ravi Sharma', f_email: 'ravi@example.com' },
+      });
+    expect(missingRes.status).toBe(400);
+
+    // Accepts valid custom form submission
+    const submitRes = await request(app)
+      .post('/api/pages/public/site-soil-audit/submit')
+      .send({
+        sectionId: 'form_sec_1',
+        values: {
+          f_name: 'Ravi Sharma',
+          f_email: 'ravi@example.com',
+          f_phone: '9876543210',
+          f_type: 'Residential',
+        },
+      });
+    expect(submitRes.status).toBe(201);
+    expect(submitRes.body.message).toBe('Audit request recorded!');
   });
 });

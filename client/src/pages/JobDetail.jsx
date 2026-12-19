@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
-import { FiArrowLeft, FiArrowRight, FiCheckCircle, FiMapPin, FiClock, FiBriefcase } from 'react-icons/fi'
+import { FiArrowLeft, FiArrowRight, FiCheckCircle, FiMapPin, FiClock } from 'react-icons/fi'
 import axios from 'axios'
 import { careers as mockCareers } from '../data/mockData'
 
@@ -19,7 +19,7 @@ const JobDetail = () => {
         if (res.data.success && res.data.data) {
           setJob(res.data.data)
         }
-      } catch (err) {
+      } catch {
         const mockMatch = mockCareers.find(c => c.slug === slug)
         if (mockMatch) {
           setJob(mockMatch)

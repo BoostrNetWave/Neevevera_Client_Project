@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { FiArrowRight, FiBriefcase, FiMapPin, FiClock, FiCheckCircle } from 'react-icons/fi'
+import { FiMapPin, FiClock } from 'react-icons/fi'
 import { careers as mockCareers } from '../data/mockData'
 import axios from 'axios'
 

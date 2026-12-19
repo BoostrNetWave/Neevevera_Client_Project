@@ -82,7 +82,7 @@ export default function Privacy() {
                     Project Cost Estimator
                   </h3>
                   <p className="text-xs text-soft-grey">
-                    Contact name, email address, phone number, organization name, district, and requested CPWD DSR line-item selections.
+                    Contact name, email address, phone number, organization name, district, and requested project line-item selections.
                   </p>
                 </div>
 

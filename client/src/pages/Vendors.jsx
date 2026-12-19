@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useCompanyInfo } from '../context/CompanyContextStore';
 import {
   FiCheck,
   FiSearch,
@@ -14,8 +15,15 @@ import {
   FiArrowRight,
   FiLock,
   FiUsers,
+  FiUpload,
+  FiFileText,
 } from 'react-icons/fi';
-import { fetchPublicDisciplines, loginVendor, registerVendor } from '../services/vendor.api';
+import {
+  fetchPublicDisciplines,
+  loginVendor,
+  registerVendor,
+  uploadPublicVendorDoc,
+} from '../services/vendor.api';
 import {
   toTitleCase,
   sanitizeAadhaarInput,
@@ -29,9 +37,12 @@ import {
 
 const VENDOR_TYPE_OPTIONS = [
   'Contractor',
+  'Supplier',
   'Material Supplier',
   'Skilled Worker',
+  'Labour',
   'Engineer / Consultant',
+  'Freelancer',
   'Company / Firm',
   'Other',
 ];
@@ -41,7 +52,7 @@ const INITIAL_FORM = {
   companyName: '',
   email: '',
   phone: '',
-  vendorType: 'Contractor',
+  vendorTypes: ['Contractor'],
   password: '',
   confirmPassword: '',
   addressLine: '',
@@ -58,6 +69,7 @@ const INITIAL_FORM = {
 const Vendors = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { company } = useCompanyInfo();
   const initialMode = searchParams.get('mode') === 'login' ? 'login' : 'register';
 
   const [mode, setMode] = useState(initialMode);
@@ -73,6 +85,9 @@ const Vendors = () => {
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [selectedDisciplineIds, setSelectedDisciplineIds] = useState([]);
   const [disciplineQuery, setDisciplineQuery] = useState('');
+  const [uploadedDocs, setUploadedDocs] = useState([]);
+  const [docLabel, setDocLabel] = useState('');
+  const [uploadingDoc, setUploadingDoc] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
 
   const [submitting, setSubmitting] = useState(false);
@@ -89,14 +104,13 @@ const Vendors = () => {
       setLoadingDisciplines(true);
       setDisciplinesError('');
       try {
-        const res = await fetchPublicDisciplines(formData.vendorType);
+        const res = await fetchPublicDisciplines(formData.vendorTypes);
         if (!mounted) return;
         const activeList = Array.isArray(res?.data) ? res.data : [];
         setDisciplines(activeList);
         if (res?.settings) {
           setPortalSettings(res.settings);
         }
-        // Keep only selected IDs that remain eligible for the chosen vendor type
         setSelectedDisciplineIds((prev) =>
           prev.filter((id) => activeList.some((item) => item._id === id))
         );
@@ -114,7 +128,7 @@ const Vendors = () => {
     return () => {
       mounted = false;
     };
-  }, [formData.vendorType]);
+  }, [formData.vendorTypes]);
 
   const filteredDisciplines = useMemo(() => {
     const q = disciplineQuery.trim().toLowerCase();
@@ -156,11 +170,52 @@ const Vendors = () => {
     });
   };
 
+  const toggleVendorType = (typeName) => {
+    setFormData((prev) => {
+      const exists = prev.vendorTypes.includes(typeName);
+      const next = exists
+        ? prev.vendorTypes.filter((t) => t !== typeName)
+        : [...prev.vendorTypes, typeName];
+      return { ...prev, vendorTypes: next };
+    });
+    clearFieldError('vendorTypes');
+  };
+
   const toggleDiscipline = (id) => {
     setSelectedDisciplineIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
     clearFieldError('disciplines');
+  };
+
+  const handleDocumentUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingDoc(true);
+    setSubmitError('');
+    try {
+      const res = await uploadPublicVendorDoc(file);
+      if (res?.url) {
+        setUploadedDocs((prev) => [
+          ...prev,
+          {
+            label: docLabel.trim() || file.name,
+            url: res.url,
+            mimeType: file.type,
+          },
+        ]);
+        setDocLabel('');
+      }
+    } catch (err) {
+      setSubmitError(
+        err?.response?.data?.error ||
+          err?.response?.data?.message ||
+          'Could not upload file. Allowed files: PDF, JPG, PNG (up to 10 MB).'
+      );
+    } finally {
+      setUploadingDoc(false);
+      e.target.value = '';
+    }
   };
 
   const validateForm = () => {
@@ -180,8 +235,8 @@ const Vendors = () => {
     if (!phoneDigits || phoneDigits.length < 10) {
       errors.phone = 'Please enter a valid 10-digit mobile number.';
     }
-    if (!formData.vendorType) {
-      errors.vendorType = 'Please select your vendor type.';
+    if (!Array.isArray(formData.vendorTypes) || formData.vendorTypes.length === 0) {
+      errors.vendorTypes = 'Please select at least one vendor type.';
     }
     if (!formData.password || formData.password.length < 6) {
       errors.password = 'Create a password of at least 6 characters so you can sign in later.';
@@ -223,18 +278,20 @@ const Vendors = () => {
     setSubmitError('');
 
     if (!validateForm()) {
-      setSubmitError('Please review the highlighted fields before submitting your application.');
+      setSubmitError('Please check the highlighted fields below before submitting.');
       return;
     }
 
     setSubmitting(true);
     try {
+      const primaryType = formData.vendorTypes[0] || 'Contractor';
       const payload = {
         applicantType:
-          formData.vendorType === 'Engineer / Consultant' || formData.vendorType === 'Skilled Worker'
+          primaryType === 'Engineer / Consultant' || primaryType === 'Freelancer' || primaryType === 'Skilled Worker'
             ? 'freelancer'
             : 'company',
-        vendorType: formData.vendorType,
+        vendorType: primaryType,
+        vendorTypes: formData.vendorTypes,
         contactPerson: toTitleCase(formData.contactPerson),
         companyName: toTitleCase(formData.companyName),
         email: formData.email.trim().toLowerCase(),
@@ -250,6 +307,7 @@ const Vendors = () => {
         panNumber: formData.panNumber ? sanitizePanInput(formData.panNumber) : undefined,
         nomineeName: portalSettings.nomineeEnabled ? toTitleCase(formData.nomineeName) : '',
         nomineeRelationship: portalSettings.nomineeEnabled ? toTitleCase(formData.nomineeRelationship) : '',
+        documents: uploadedDocs,
       };
 
       const res = await registerVendor(payload);
@@ -306,7 +364,7 @@ const Vendors = () => {
         <title>Vendor Registration & Portal | Neevevara Private Limited</title>
         <meta
           name="description"
-          content="Register once with Neevevara Private Limited across multiple services, track application status, and manage your vendor profile."
+          content="Register once with Neevevara Private Limited across multiple vendor types and services, apply for open tenders, manage projects, and view payment history."
         />
       </Helmet>
 
@@ -315,14 +373,14 @@ const Vendors = () => {
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-blue-200 mb-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-amber-300 mb-2">
                 Neevevara Private Limited
               </p>
               <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-tight">
                 Vendor Registration & Portal
               </h1>
               <p className="text-sm sm:text-base text-slate-200 mt-2 max-w-2xl">
-                Register once and select all the services you offer. Sign in anytime to update your details or add more services.
+                Register once as a contractor, supplier, engineer, or worker. Choose your work types and services, receive work tenders, and track every project and payment.
               </p>
             </div>
 
@@ -361,7 +419,7 @@ const Vendors = () => {
               <div className="mb-6">
                 <h2 className="font-display text-xl font-bold text-[#0A2540]">Sign In to Vendor Portal</h2>
                 <p className="text-sm text-[#6B6B67] mt-1">
-                  Access your application status, edit details, or add more services.
+                  Check your approval, view open tenders, send quotations, and track your payments.
                 </p>
               </div>
 
@@ -447,9 +505,15 @@ const Vendors = () => {
                   </div>
                 )}
                 <div className="flex flex-wrap justify-between gap-2">
+                  <span className="text-[#64748B]">Vendor Types:</span>
+                  <span className="font-semibold text-[#0A2540]">
+                    {(submittedVendor.vendorTypes || [submittedVendor.vendorType]).join(', ')}
+                  </span>
+                </div>
+                <div className="flex flex-wrap justify-between gap-2">
                   <span className="text-[#64748B]">Status:</span>
                   <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                    Pending Review
+                    Pending Approval
                   </span>
                 </div>
                 <div>
@@ -473,7 +537,7 @@ const Vendors = () => {
                   onClick={() => navigate('/vendors/dashboard')}
                   className="w-full sm:w-auto px-6 py-3 bg-[#0A2540] hover:bg-[#073660] text-white text-sm font-semibold rounded-xs transition-colors inline-flex items-center justify-center gap-2"
                 >
-                  <span>Go to Vendor Dashboard</span>
+                  <span>Open My Vendor Portal</span>
                   <FiArrowRight size={16} />
                 </button>
                 <Link
@@ -493,15 +557,15 @@ const Vendors = () => {
                 </div>
               )}
 
-              {/* Section A — Basic Information */}
+              {/* Section A — Basic Information & Multiple Vendor Types */}
               <div className="bg-white border border-[#D8D8D2] rounded-sm p-5 sm:p-7 shadow-xs">
                 <div className="flex items-center gap-2.5 pb-4 mb-5 border-b border-[#E2E8F0]">
                   <span className="w-7 h-7 rounded-full bg-[#0A2540] text-white text-xs font-bold flex items-center justify-center shrink-0">
                     A
                   </span>
                   <div>
-                    <h2 className="font-display text-lg font-bold text-[#0A2540]">Basic Information</h2>
-                    <p className="text-xs text-[#64748B]">Tell us who you are and how we can reach you.</p>
+                    <h2 className="font-display text-lg font-bold text-[#0A2540]">Basic Details</h2>
+                    <p className="text-xs text-[#64748B]">Enter your name, business details, and login password.</p>
                   </div>
                 </div>
 
@@ -530,14 +594,14 @@ const Vendors = () => {
 
                   <div>
                     <label className="block text-xs font-semibold text-[#334155] mb-1.5">
-                      Business / Company Name <span className="text-[#64748B] font-normal">(Optional for individuals)</span>
+                      Business / Company Name <span className="text-[#64748B] font-normal">(Optional)</span>
                     </label>
                     <input
                       type="text"
                       value={formData.companyName}
                       onChange={(e) => setFormData((p) => ({ ...p, companyName: e.target.value }))}
                       onBlur={() => handleTitleBlur('companyName')}
-                      placeholder="Enter your company or business name"
+                      placeholder="Enter your company or shop name"
                       className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBD5E1] rounded-xs focus:outline-none focus:border-[#0A2540]"
                     />
                   </div>
@@ -574,7 +638,7 @@ const Vendors = () => {
                         setFormData((p) => ({ ...p, phone: sanitizePhoneInput(e.target.value) }));
                         clearFieldError('phone');
                       }}
-                      placeholder="Enter your mobile number"
+                      placeholder="10-digit mobile number"
                       className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-xs focus:outline-none focus:border-[#0A2540] ${
                         fieldErrors.phone ? 'border-red-500' : 'border-[#CBD5E1]'
                       }`}
@@ -584,24 +648,44 @@ const Vendors = () => {
                     )}
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-[#334155] mb-1.5">
-                      Vendor Type <span className="text-red-600">*</span>
+                  {/* Separate Multi-Select Vendor Types */}
+                  <div className="sm:col-span-2 pt-2 border-t border-[#F1F5F9]">
+                    <label className="block text-xs font-semibold text-[#334155] mb-1">
+                      What type of vendor are you? <span className="text-red-600">*</span>
                     </label>
-                    <select
-                      value={formData.vendorType}
-                      onChange={(e) => {
-                        setFormData((p) => ({ ...p, vendorType: e.target.value }));
-                        clearFieldError('vendorType');
-                      }}
-                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBD5E1] rounded-xs focus:outline-none focus:border-[#0A2540]"
-                    >
-                      {VENDOR_TYPE_OPTIONS.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
-                        </option>
-                      ))}
-                    </select>
+                    <p className="text-xs text-[#64748B] mb-2.5">
+                      You can select more than one (for example: Contractor and Supplier).
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {VENDOR_TYPE_OPTIONS.map((typeName) => {
+                        const checked = formData.vendorTypes.includes(typeName);
+                        return (
+                          <button
+                            key={typeName}
+                            type="button"
+                            onClick={() => toggleVendorType(typeName)}
+                            aria-pressed={checked}
+                            className={`px-3 py-2 rounded-xs border text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-colors ${
+                              checked
+                                ? 'bg-[#0A2540] text-white border-[#0A2540]'
+                                : 'bg-white text-[#334155] border-[#CBD5E1] hover:border-[#64748B]'
+                            }`}
+                          >
+                            <span
+                              className={`w-4 h-4 rounded-xs border flex items-center justify-center ${
+                                checked ? 'bg-white text-[#0A2540] border-white' : 'border-[#94A3B8]'
+                              }`}
+                            >
+                              {checked && <FiCheck size={11} />}
+                            </span>
+                            <span>{typeName}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {fieldErrors.vendorTypes && (
+                      <p className="text-xs text-red-600 mt-1.5">{fieldErrors.vendorTypes}</p>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:col-span-2 pt-2 border-t border-[#F1F5F9]">
@@ -650,7 +734,7 @@ const Vendors = () => {
                 </div>
               </div>
 
-              {/* Section B — Services Offered (Multiple Disciplines) */}
+              {/* Section B — Services / Disciplines Offered */}
               <div className="bg-white border border-[#D8D8D2] rounded-sm p-5 sm:p-7 shadow-xs">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-[#E2E8F0]">
                   <div className="flex items-center gap-2.5">
@@ -660,7 +744,7 @@ const Vendors = () => {
                     <div>
                       <h2 className="font-display text-lg font-bold text-[#0A2540]">What services do you provide?</h2>
                       <p className="text-xs text-[#64748B]">
-                        Select all the services you offer. You can choose more than one.
+                        Select all the work disciplines you handle (for example: Civil Work, Electrical, Plumbing). You can choose more than one.
                       </p>
                     </div>
                   </div>
@@ -669,7 +753,6 @@ const Vendors = () => {
                   </span>
                 </div>
 
-                {/* Selected Chips Row */}
                 {selectedDisciplineObjects.length > 0 && (
                   <div className="mb-4 p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xs">
                     <div className="text-xs font-semibold text-[#475569] mb-2">Selected Services:</div>
@@ -694,7 +777,6 @@ const Vendors = () => {
                   </div>
                 )}
 
-                {/* Search Input */}
                 {disciplines.length > 4 && (
                   <div className="relative mb-4">
                     <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]" size={15} />
@@ -719,7 +801,7 @@ const Vendors = () => {
                   </div>
                 ) : disciplines.length === 0 ? (
                   <div className="p-6 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xs text-center text-sm text-[#475569]">
-                    No eligible services are currently available. Please check back later or contact our team.
+                    No eligible services are currently available for the chosen vendor type. Try selecting another vendor type above.
                   </div>
                 ) : filteredDisciplines.length === 0 ? (
                   <div className="p-6 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xs text-center text-sm text-[#475569]">
@@ -775,7 +857,7 @@ const Vendors = () => {
                   </span>
                   <div>
                     <h2 className="font-display text-lg font-bold text-[#0A2540]">Address Details</h2>
-                    <p className="text-xs text-[#64748B]">Enter your office or correspondence address.</p>
+                    <p className="text-xs text-[#64748B]">Enter your office or home address.</p>
                   </div>
                 </div>
 
@@ -884,14 +966,14 @@ const Vendors = () => {
                 </div>
               </div>
 
-              {/* Section D — Identity Details */}
-              <div className="bg-white border border-[#D8D8D2] rounded-sm p-5 sm:p-7 shadow-xs">
-                <div className="flex items-center gap-2.5 pb-4 mb-5 border-b border-[#E2E8F0]">
+              {/* Section D — Identity & Documents */}
+              <div className="bg-white border border-[#D8D8D2] rounded-sm p-5 sm:p-7 shadow-xs space-y-5">
+                <div className="flex items-center gap-2.5 pb-4 border-b border-[#E2E8F0]">
                   <span className="w-7 h-7 rounded-full bg-[#0A2540] text-white text-xs font-bold flex items-center justify-center shrink-0">
                     D
                   </span>
                   <div>
-                    <h2 className="font-display text-lg font-bold text-[#0A2540]">Identity Details</h2>
+                    <h2 className="font-display text-lg font-bold text-[#0A2540]">Identity & Documents</h2>
                     <p className="text-xs text-[#64748B]">
                       Identity details are protected and only visible to authorized company administrators.
                     </p>
@@ -946,9 +1028,64 @@ const Vendors = () => {
                     )}
                   </div>
                 </div>
+
+                {/* Optional Document Upload */}
+                <div className="pt-4 border-t border-[#F1F5F9]">
+                  <label className="block text-xs font-semibold text-[#334155] mb-1">
+                    Upload Documents <span className="text-[#64748B] font-normal">(Optional — GST Certificate, Work Profile, ID Proof in PDF/JPG/PNG)</span>
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-2.5 mt-2">
+                    <input
+                      type="text"
+                      value={docLabel}
+                      onChange={(e) => setDocLabel(e.target.value)}
+                      placeholder="Document name (e.g. GST Certificate)"
+                      className="flex-1 px-3.5 py-2 text-sm bg-white border border-[#CBD5E1] rounded-xs focus:outline-none focus:border-[#0A2540]"
+                    />
+                    <label className="px-4 py-2 bg-[#F8FAFC] hover:bg-[#EFF6FF] border border-[#0A2540] text-[#0A2540] text-xs sm:text-sm font-semibold rounded-xs cursor-pointer inline-flex items-center justify-center gap-2 shrink-0">
+                      {uploadingDoc ? <FiLoader className="animate-spin" size={14} /> : <FiUpload size={14} />}
+                      <span>{uploadingDoc ? 'Uploading...' : 'Choose File'}</span>
+                      <input
+                        type="file"
+                        accept=".pdf,image/jpeg,image/png,image/webp"
+                        disabled={uploadingDoc}
+                        onChange={handleDocumentUpload}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+
+                  {uploadedDocs.length > 0 && (
+                    <div className="mt-3 space-y-1.5">
+                      {uploadedDocs.map((doc, idx) => (
+                        <div
+                          key={doc.url + idx}
+                          className="flex items-center justify-between gap-2 px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xs text-xs"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <FiFileText className="text-[#0A2540] shrink-0" size={14} />
+                            <span className="font-medium text-[#0A2540] truncate">{doc.label}</span>
+                          </div>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <a href={doc.url} target="_blank" rel="noopener noreferrer" className="text-[#07558F] hover:underline">
+                              View
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => setUploadedDocs((prev) => prev.filter((_, i) => i !== idx))}
+                              className="text-red-600 hover:text-red-700"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
 
-              {/* Section E — Nominee Details (Configurable from Admin) */}
+              {/* Section E — Nominee Details */}
               {portalSettings.nomineeEnabled && (
                 <div className="bg-white border border-[#D8D8D2] rounded-sm p-5 sm:p-7 shadow-xs">
                   <div className="flex items-center gap-2.5 pb-4 mb-5 border-b border-[#E2E8F0]">
@@ -1035,7 +1172,7 @@ const Vendors = () => {
                       <span className="text-[#64748B]">Business:</span> {toTitleCase(formData.companyName) || 'Individual'}
                     </p>
                     <p className="text-[#334155]">
-                      <span className="text-[#64748B]">Vendor Type:</span> {formData.vendorType}
+                      <span className="text-[#64748B]">Vendor Types:</span> {formData.vendorTypes.join(', ') || '—'}
                     </p>
                     <p className="text-[#334155]">
                       <span className="text-[#64748B]">Contact:</span> {formData.email || '—'} • {formData.phone || '—'}
@@ -1094,7 +1231,7 @@ const Vendors = () => {
 
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
                   <p className="text-xs text-[#64748B]">
-                    Need assistance? Call us at <strong className="text-[#0A2540]">+91 8596911655</strong>
+                    Need help? Call us at <strong className="text-[#0A2540]">{company.phone || '+91 8596911655'}</strong>
                   </p>
                   <button
                     type="submit"

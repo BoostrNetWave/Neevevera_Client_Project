@@ -13,7 +13,8 @@ export function errorHandler(err, req, res, next) {
       LIMIT_FILE_SIZE: 'File exceeds the allowed size for this upload type.',
       LIMIT_UNEXPECTED_FILE: 'Unexpected file field — check the form field name matches the API.',
     };
-    return res.status(400).json({ error: map[err.code] || 'File upload error.' });
+    const msg = map[err.code] || 'File upload error.';
+    return res.status(400).json({ success: false, message: msg, error: msg });
   }
 
   // Mongoose validation errors

@@ -4,8 +4,17 @@ import VendorDiscipline, { DEFAULT_VENDOR_DISCIPLINES } from '../models/VendorDi
 import VendorPortalSetting, { ALL_VENDOR_EDITABLE_FIELDS } from '../models/VendorPortalSetting.js';
 import { paginate } from '../utils/paginate.js';
 import { escapeRegex } from '../utils/sanitize.js';
-import { notifyVendorRegistered, notifyVendorStatusChanged } from '../utils/emailNotifications.js';
+import {
+  notifyVendorRegistered,
+  notifyVendorStatusChanged,
+  notifyVendorProfileEditSubmittedToAdmin,
+  notifyVendorServicesAddedToAdmin,
+  notifyVendorChangesReviewed,
+  notifyVendorDisciplineDecision,
+} from '../utils/emailNotifications.js';
 import { signVendorToken, getVendorCookieOptions } from '../middleware/vendorAuth.middleware.js';
+import MediaAsset from '../models/MediaAsset.js';
+import { uploadToCloudinary } from '../middleware/upload.middleware.js';
 import {
   toTitleCase,
   cleanDigits,
@@ -69,16 +78,35 @@ function normalizeVendorTextField(key, value) {
 
 // ── Public: Disciplines & Portal Config ──────────────────────────────────────
 
+function normalizeVendorTypesInput(vendorTypes, vendorType, applicantType) {
+  if (Array.isArray(vendorTypes) && vendorTypes.length > 0) {
+    const valid = [...new Set(vendorTypes.map(String).map((v) => v.trim()).filter((v) => VENDOR_TYPES.includes(v)))];
+    if (valid.length > 0) return valid;
+  }
+  if (vendorType && VENDOR_TYPES.includes(vendorType)) {
+    return [vendorType];
+  }
+  return [applicantType === 'freelancer' ? 'Engineer / Consultant' : 'Contractor'];
+}
+
 // GET /api/vendors/disciplines
 export const getPublicDisciplines = async (req, res) => {
   const settings = await getOrCreatePortalSettings();
   await seedDefaultDisciplinesIfFirstRun(settings);
 
   const query = { isActive: true };
+  const typesFilter = [];
+  if (req.query.vendorTypes) {
+    const parsed = String(req.query.vendorTypes).split(',').map((s) => s.trim()).filter(Boolean);
+    typesFilter.push(...parsed);
+  }
   if (req.query.vendorType && req.query.vendorType !== 'all') {
+    typesFilter.push(String(req.query.vendorType).trim());
+  }
+  if (typesFilter.length > 0 && !typesFilter.includes('all')) {
     query.$or = [
       { applicableTypes: 'all' },
-      { applicableTypes: req.query.vendorType },
+      { applicableTypes: { $in: typesFilter } },
     ];
   }
 
@@ -217,14 +245,38 @@ export const registerVendor = async (req, res) => {
 
   // Prevent caller from tampering with admin-controlled status/audit fields
   delete payload.status;
+  delete payload.isInternalVendor;
   delete payload.adminNotes;
   delete payload.reviewedBy;
   delete payload.reviewedAt;
   delete payload.pendingChanges;
   delete payload.editHistory;
 
-  if (!payload.vendorType || !VENDOR_TYPES.includes(payload.vendorType)) {
-    payload.vendorType = payload.applicantType === 'freelancer' ? 'Engineer / Consultant' : 'Contractor';
+  // Auto-recognize official Neevevara email or company entity as an In-House / Official Vendor
+  payload.isInternalVendor =
+    email.endsWith('@neevevara.com') || /\bneevevara\b/i.test(String(payload.companyName || ''));
+
+  const normalizedTypes = normalizeVendorTypesInput(
+    req.body.vendorTypes,
+    payload.vendorType,
+    payload.applicantType
+  );
+  payload.vendorTypes = normalizedTypes;
+  payload.vendorType = normalizedTypes[0];
+
+  if (Array.isArray(req.body.documents)) {
+    payload.documents = req.body.documents
+      .filter((doc) => doc && doc.url)
+      .slice(0, 10)
+      .map((doc) => ({
+        label: String(doc.label || 'Supporting Document').trim().slice(0, 120),
+        url: String(doc.url).trim(),
+        publicId: String(doc.publicId || '').trim(),
+        mimeType: String(doc.mimeType || '').trim(),
+        uploadedAt: new Date(),
+      }));
+  } else {
+    delete payload.documents;
   }
 
   payload.editHistory = [
@@ -341,6 +393,23 @@ export const updateVendorProfile = async (req, res) => {
 
   for (const field of allowedEditable) {
     if (req.body[field] === undefined) continue;
+
+    if (field === 'vendorTypes') {
+      if (!Array.isArray(req.body.vendorTypes) || req.body.vendorTypes.length === 0) {
+        return res.status(400).json({ success: false, message: 'Please select at least one vendor type.' });
+      }
+      const cleaned = [...new Set(req.body.vendorTypes.map(String).filter((t) => VENDOR_TYPES.includes(t)))];
+      if (cleaned.length === 0) {
+        return res.status(400).json({ success: false, message: 'Invalid vendor types selected.' });
+      }
+      const existingTypes = Array.isArray(vendor.vendorTypes) ? vendor.vendorTypes : [vendor.vendorType];
+      if (JSON.stringify([...existingTypes].sort()) !== JSON.stringify([...cleaned].sort())) {
+        candidateUpdates.vendorTypes = cleaned;
+        candidateUpdates.vendorType = cleaned[0];
+      }
+      continue;
+    }
+
     const normalized = normalizeVendorTextField(field, req.body[field]);
     if (normalized === undefined) continue;
 
@@ -390,6 +459,7 @@ export const updateVendorProfile = async (req, res) => {
       timestamp: new Date(),
     });
     await vendor.save();
+    notifyVendorProfileEditSubmittedToAdmin(vendor, changedKeys, vendor.pendingChanges.note);
 
     return res.json({
       success: true,
@@ -492,6 +562,7 @@ export const addVendorDisciplines = async (req, res) => {
   });
 
   await vendor.save();
+  notifyVendorServicesAddedToAdmin(vendor, addedNames);
 
   res.json({
     success: true,
@@ -504,13 +575,17 @@ export const addVendorDisciplines = async (req, res) => {
 
 // GET /api/vendors — Admin listing (one row per vendor, masked Aadhaar only)
 export const getVendors = async (req, res) => {
-  const { status, tradeCategory, applicantType, vendorType, disciplineId, search, location } = req.query;
+  const { status, tradeCategory, applicantType, vendorType, disciplineId, search, location, isInternalVendor } = req.query;
   const filter = {};
 
   if (status) filter.status = status;
+  if (isInternalVendor === 'true') filter.isInternalVendor = true;
   if (tradeCategory) filter.tradeCategory = tradeCategory;
   if (applicantType) filter.applicantType = applicantType;
-  if (vendorType) filter.vendorType = vendorType;
+  if (vendorType) {
+    filter.$and = filter.$and || [];
+    filter.$and.push({ $or: [{ vendorType }, { vendorTypes: vendorType }] });
+  }
   if (disciplineId) filter['disciplines.disciplineId'] = disciplineId;
 
   if (search) {
@@ -633,6 +708,39 @@ export const updateVendorStatus = async (req, res) => {
   });
 };
 
+// PATCH /api/vendors/:id/internal — Toggle Neevevara Official / In-House Vendor recognition
+export const toggleVendorInternalBadge = async (req, res) => {
+  const vendor = await Vendor.findById(req.params.id);
+  if (!vendor) return res.status(404).json({ success: false, message: 'Vendor not found' });
+
+  const nextVal =
+    req.body?.isInternalVendor !== undefined
+      ? Boolean(req.body.isInternalVendor)
+      : !Boolean(vendor.isInternalVendor);
+
+  const actor = req.user?.name || req.user?.email || 'Admin';
+  vendor.isInternalVendor = nextVal;
+  vendor.editHistory.push({
+    action: nextVal ? 'Marked as Neevevara Official Vendor' : 'Removed Official Vendor Badge',
+    fieldsChanged: ['isInternalVendor'],
+    summary: nextVal
+      ? 'Highlighted as Neevevara In-House / Official Partner'
+      : 'Removed Neevevara In-House / Official Partner badge',
+    actorType: 'admin',
+    actorName: actor,
+    timestamp: new Date(),
+  });
+  await vendor.save();
+
+  res.json({
+    success: true,
+    message: nextVal
+      ? 'Vendor highlighted as Neevevara Official Partner.'
+      : 'Official Partner badge removed.',
+    data: serializeVendor(vendor, { includeHistory: true, includePendingChanges: true }),
+  });
+};
+
 // PATCH /api/vendors/:id/changes — Approve or Reject pending profile edits
 export const reviewVendorPendingChanges = async (req, res) => {
   const { decision, note } = req.body;
@@ -655,6 +763,10 @@ export const reviewVendorPendingChanges = async (req, res) => {
       if (ALL_VENDOR_EDITABLE_FIELDS.includes(key)) {
         vendor[key] = value;
       }
+    }
+    if (vendor.pendingChanges.fields.vendorTypes && Array.isArray(vendor.pendingChanges.fields.vendorTypes)) {
+      vendor.vendorTypes = vendor.pendingChanges.fields.vendorTypes;
+      vendor.vendorType = vendor.pendingChanges.fields.vendorTypes[0] || vendor.vendorType;
     }
     vendor.status = 'approved';
     vendor.reviewedBy = reviewer;
@@ -686,6 +798,7 @@ export const reviewVendorPendingChanges = async (req, res) => {
 
   vendor.pendingChanges = { fields: null, submittedAt: null, note: '' };
   await vendor.save();
+  notifyVendorChangesReviewed(vendor, decision, changedFields, note);
 
   res.json({
     success: true,
@@ -729,6 +842,7 @@ export const updateVendorDisciplineStatus = async (req, res) => {
   });
 
   await vendor.save();
+  notifyVendorDisciplineDecision(vendor, entry.name, status, note);
 
   res.json({
     success: true,
@@ -856,6 +970,41 @@ export const adminSeedDefaultDisciplines = async (req, res) => {
 
   const all = await VendorDiscipline.find().sort({ sortOrder: 1, name: 1 });
   res.json({ success: true, created, data: all });
+};
+
+// POST /api/vendors/me/upload — Authenticated vendor upload to Cloudinary
+export const uploadVendorPortalFile = async (req, res) => {
+  const ALLOWED_VENDOR_CONTEXTS = ['vendorDocument', 'projectDocument', 'paymentReceipt'];
+  const requestedContext = req.body.context || 'vendorDocument';
+  const context = ALLOWED_VENDOR_CONTEXTS.includes(requestedContext) ? requestedContext : 'vendorDocument';
+  const mimeType = req.detectedMimeType || req.file.mimetype;
+
+  try {
+    const result = await uploadToCloudinary(req.file.buffer, context, req.file.originalname);
+    const asset = await MediaAsset.create({
+      url: result.secure_url,
+      publicId: result.public_id,
+      context,
+      originalName: req.file.originalname,
+      mimeType,
+      sizeBytes: result.bytes,
+      uploadedBy: null,
+      usageCount: 0,
+    });
+
+    return res.status(201).json({
+      success: true,
+      url: result.secure_url,
+      publicId: result.public_id,
+      assetId: asset._id,
+      originalName: req.file.originalname,
+      mimeType,
+      sizeBytes: result.bytes,
+    });
+  } catch (err) {
+    console.error('[VendorUpload] failed:', err);
+    return res.status(500).json({ success: false, message: 'File upload failed. Please try again.' });
+  }
 };
 
 // GET /api/vendors/admin/settings

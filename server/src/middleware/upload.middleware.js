@@ -24,14 +24,18 @@ if (!CLOUD_NAME) {
 
 // ── Upload context registry ──────────────────────────────────
 export const UPLOAD_CONTEXTS = {
-  serviceImage:   { types: ['image/jpeg', 'image/png', 'image/webp'], maxSizeMB: 5,   isVideo: false },
-  projectImage:   { types: ['image/jpeg', 'image/png', 'image/webp'], maxSizeMB: 5,   isVideo: false },
-  teamPhoto:      { types: ['image/jpeg', 'image/png', 'image/webp'], maxSizeMB: 3,   isVideo: false },
-  galleryMedia:   { types: ['image/jpeg', 'image/png', 'image/webp'], maxSizeMB: 8,   isVideo: false },
-  galleryVideo:   { types: ['video/mp4', 'video/webm', 'video/quicktime', 'video/ogg'], maxSizeMB: 200, isVideo: true },
-  resume:         { types: ['application/pdf'],                        maxSizeMB: 5,   isVideo: false },
-  supportingDoc:  { types: ['application/pdf'],                        maxSizeMB: 10,  isVideo: false },
-  vendorDocument: { types: ['application/pdf', 'image/jpeg', 'image/png'], maxSizeMB: 10, isVideo: false },
+  serviceImage:     { types: ['image/jpeg', 'image/png', 'image/webp'], maxSizeMB: 5,   isVideo: false },
+  projectImage:     { types: ['image/jpeg', 'image/png', 'image/webp'], maxSizeMB: 5,   isVideo: false },
+  teamPhoto:        { types: ['image/jpeg', 'image/png', 'image/webp'], maxSizeMB: 3,   isVideo: false },
+  galleryMedia:     { types: ['image/jpeg', 'image/png', 'image/webp'], maxSizeMB: 8,   isVideo: false },
+  galleryVideo:     { types: ['video/mp4', 'video/webm', 'video/quicktime', 'video/ogg'], maxSizeMB: 200, isVideo: true },
+  resume:           { types: ['application/pdf'],                        maxSizeMB: 5,   isVideo: false },
+  supportingDoc:    { types: ['application/pdf'],                        maxSizeMB: 10,  isVideo: false },
+  vendorDocument:   { types: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], maxSizeMB: 10, isVideo: false },
+  tenderDocument:   { types: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], maxSizeMB: 10, isVideo: false },
+  projectDocument:  { types: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], maxSizeMB: 10, isVideo: false },
+  paymentReceipt:   { types: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], maxSizeMB: 10, isVideo: false },
+  customerDocument: { types: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], maxSizeMB: 10, isVideo: false },
 };
 
 // ── Multer — memoryStorage only ──────────────────────────────
@@ -40,63 +44,92 @@ export const multerUpload = multer({
   limits: { fileSize: 20 * 1024 * 1024 },
 });
 
+function hasPdfHeader(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 5) return false;
+  // Some exported or scanned PDFs include UTF-8 BOM or leading bytes before %PDF-
+  const head = buffer.subarray(0, Math.min(buffer.length, 1024)).toString('latin1');
+  return head.includes('%PDF-');
+}
+
 // ── Per-context validation middleware ────────────────────────
 export function validateUpload(context) {
   return async (req, res, next) => {
     if (!UPLOAD_CONTEXTS[context]) {
-      return res.status(400).json({ error: `Unknown upload context: ${context}` });
+      const msg = `Unknown upload context: ${context}`;
+      return res.status(400).json({ success: false, message: msg, error: msg });
     }
     if (!req.file) {
-      return res.status(400).json({ error: 'No file provided.' });
+      const msg = 'No file provided.';
+      return res.status(400).json({ success: false, message: msg, error: msg });
     }
 
     const ctx = UPLOAD_CONTEXTS[context];
-    const { buffer, size } = req.file;
+    const { buffer, size, originalname, mimetype } = req.file;
 
     if (size > ctx.maxSizeMB * 1024 * 1024) {
-      return res.status(400).json({ error: `File exceeds the ${ctx.maxSizeMB} MB limit for ${context}.` });
+      const msg = `File exceeds the ${ctx.maxSizeMB} MB limit for ${context}.`;
+      return res.status(400).json({ success: false, message: msg, error: msg });
     }
 
     const detected = await fileTypeFromBuffer(buffer);
-    if (!detected || !ctx.types.includes(detected.mime)) {
-      return res.status(400).json({ error: `Invalid file type. Allowed for ${context}: ${ctx.types.join(', ')}` });
+    let resolvedMime = detected?.mime || '';
+
+    if (
+      !resolvedMime &&
+      ctx.types.includes('application/pdf') &&
+      hasPdfHeader(buffer) &&
+      (mimetype === 'application/pdf' || /\.pdf$/i.test(String(originalname || '')))
+    ) {
+      resolvedMime = 'application/pdf';
     }
 
-    if (!ctx.isVideo && detected.mime.startsWith('image/')) {
+    if (!resolvedMime || !ctx.types.includes(resolvedMime)) {
+      const msg = `Invalid file type. Allowed for ${context}: ${ctx.types.join(', ')}`;
+      return res.status(400).json({ success: false, message: msg, error: msg });
+    }
+
+    if (!ctx.isVideo && resolvedMime.startsWith('image/')) {
       try {
         await sharp(buffer).metadata();
       } catch {
-        return res.status(400).json({ error: 'Image file is corrupt or unreadable.' });
+        const msg = 'Image file is corrupt or unreadable.';
+        return res.status(400).json({ success: false, message: msg, error: msg });
       }
     }
 
-    req.detectedMimeType = detected.mime;
+    req.detectedMimeType = resolvedMime;
     req.uploadContext     = context;
     next();
   };
 }
 
 // ── Cloudinary upload via raw HTTP POST (unsigned preset) ─────
-// Uses axios directly — completely bypasses the Cloudinary SDK auth flow.
-// This avoids the 403 that occurs when a restricted API key is present in config.
+// Uses /auto/upload via axios directly so images, scanned PDFs, and large documents
+// upload reliably without Cloudinary SDK auth restrictions.
 export async function uploadToCloudinary(buffer, context, originalname, maxRetries = 3) {
   if (!CLOUD_NAME) throw new Error('CLOUDINARY_CLOUD_NAME is not set in .env');
+
+  const safeName = String(originalname || 'upload').replace(/[^\w.\-() ]+/g, '_') || 'upload';
+  const isPdf = /\.pdf$/i.test(safeName) || hasPdfHeader(buffer);
+  const uploadFilename = isPdf && !/\.pdf$/i.test(safeName) ? `${safeName}.pdf` : safeName;
+  const partContentType = isPdf ? 'application/pdf' : 'application/octet-stream';
 
   let lastError;
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
       const form = new FormData();
       form.append('file', buffer, {
-        filename:    originalname || 'upload',
-        contentType: 'application/octet-stream',
+        filename:    uploadFilename,
+        contentType: partContentType,
       });
       form.append('upload_preset', UPLOAD_PRESET);
       form.append('tags',          `neevevara,${context}`);
 
-      const url = `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`;
+      const resourcePath = context === 'galleryVideo' ? 'video' : 'auto';
+      const url = `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/${resourcePath}/upload`;
       const res = await axios.post(url, form, {
         headers:        form.getHeaders(),
-        timeout:        45000,
+        timeout:        60000,
         maxContentLength: Infinity,
         maxBodyLength:    Infinity,
       });

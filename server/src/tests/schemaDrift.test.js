@@ -10,6 +10,7 @@ import GalleryItem from '../models/GalleryItem.js';
 import HomeContent from '../models/HomeContent.js';
 import CompanyInfo from '../models/CompanyInfo.js';
 import Career from '../models/Career.js';
+import DynamicPage from '../models/DynamicPage.js';
 
 const MODELS = {
   Service,
@@ -21,6 +22,7 @@ const MODELS = {
   HomeContent,
   CompanyInfo,
   Career,
+  DynamicPage,
 };
 
 /**

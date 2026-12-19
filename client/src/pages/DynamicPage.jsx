@@ -57,7 +57,7 @@ const DynamicPage = () => {
         <title>{page.title} | Neevevara Private Limited</title>
         {page.metaDescription && <meta name="description" content={page.metaDescription} />}
       </Helmet>
-      <DynamicPageRenderer sections={page.sections} />
+      <DynamicPageRenderer sections={page.sections} pageSlug={page.slug} />
     </>
   );
 };

@@ -32,11 +32,15 @@ export const getCompanyInfo = async (req, res) => {
 // Fields explicitly whitelisted — never blindly spread req.body into a singleton
 export const updateCompanyInfo = async (req, res) => {
   const ALLOWED = [
-    'name', 'tagline', 'overview', 'mission', 'vision',
+    'name', 'shortName', 'tagline', 'overview', 'mission', 'vision',
     'history', 'foundedYear', 'headquarters',
     'values', 'certifications', 'awards', 'stats',
-    'email', 'phone', 'address', 'gstNumber', 'cinNumber', 'website',
-    'social', 'logoLight', 'logoDark',
+    'email', 'secondaryEmail', 'phone', 'phones', 'whatsappNumber',
+    'address', 'city', 'state', 'pinCode',
+    'supportHours', 'mapEmbedUrl', 'directionsUrl',
+    'footerDescription', 'copyrightText',
+    'gstNumber', 'cinNumber', 'website', 'websiteLabel',
+    'social', 'logoLight', 'logoDark', 'branches',
   ];
 
   const updates = {};

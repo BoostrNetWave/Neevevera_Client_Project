@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
-export const PAGE_SECTION_TYPES = ['hero', 'text', 'image_text', 'gallery', 'cards', 'cta'];
+export const PAGE_SECTION_TYPES = ['hero', 'text', 'image_text', 'gallery', 'cards', 'cta', 'form'];
+export const FORM_FIELD_TYPES = ['text', 'email', 'phone', 'number', 'textarea', 'select'];
 export const BUTTON_LINK_TYPES = ['internal', 'external', 'enquiry'];
 export const NAV_PLACEMENTS = ['none', 'main', 'more'];
 
@@ -62,6 +63,18 @@ const cardItemSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const formFieldSchema = new mongoose.Schema(
+  {
+    id: { type: String, trim: true, required: true },
+    label: { type: String, trim: true, maxlength: 120, required: true },
+    type: { type: String, enum: FORM_FIELD_TYPES, default: 'text' },
+    placeholder: { type: String, trim: true, maxlength: 160, default: '' },
+    required: { type: Boolean, default: false },
+    options: { type: [String], default: [] },
+  },
+  { _id: false }
+);
+
 const sectionSchema = new mongoose.Schema(
   {
     id: { type: String, trim: true, required: true },
@@ -78,6 +91,14 @@ const sectionSchema = new mongoose.Schema(
     imagePosition: { type: String, enum: ['left', 'right'], default: 'left' },
     images: { type: [galleryImageSchema], default: [] },
     cards: { type: [cardItemSchema], default: [] },
+    formFields: { type: [formFieldSchema], default: [] },
+    submitLabel: { type: String, trim: true, maxlength: 80, default: 'Submit Form' },
+    successMessage: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+      default: 'Thank you! Your submission has been received. Our team will get back to you.',
+    },
     button: { type: buttonSchema, default: () => ({}) },
     secondaryButton: { type: buttonSchema, default: () => ({}) },
   },

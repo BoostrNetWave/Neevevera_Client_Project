@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FiMapPin, FiAlertCircle, FiSend, FiX } from 'react-icons/fi';
 import axios from 'axios';
+import { useCompanyInfo } from '../context/CompanyContextStore';
 
 const API = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api');
 
 export default function PinCoverageChecker() {
   const { t } = useTranslation('common');
+  const { company } = useCompanyInfo();
   const [pincode, setPincode] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
@@ -77,7 +79,7 @@ export default function PinCoverageChecker() {
       setLeadSuccess(true);
       setShowLeadForm(false);
     } catch (err) {
-      setLeadError(err.response?.data?.message || 'Failed to submit. Please call +91 8596911655.');
+      setLeadError(err.response?.data?.message || `Failed to submit. Please call ${company.phone || '+91 8596911655'}.`);
     } finally {
       setLeadSubmitting(false);
     }

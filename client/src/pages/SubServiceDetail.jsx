@@ -263,10 +263,10 @@ export default function SubServiceDetail() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h2 className="font-display text-lg font-bold text-[#111822]">
-                  Applicable DSR Reference Rates
+                  Indicative Reference Rates
                 </h2>
                 <p className="text-xs text-[#6B6B67] mt-0.5">
-                  Indicative rates based on CPWD Delhi Schedule of Rates (DSR 2023). Final pricing is shared after site inspection.
+                  Indicative rates for preliminary planning. Final pricing is shared after site inspection.
                 </p>
               </div>
               <Link
@@ -281,7 +281,7 @@ export default function SubServiceDetail() {
               <table className="w-full text-left text-xs sm:text-sm">
                 <thead className="bg-[#FAF9F6] border-b border-[#E5E3DC] text-[#6B6B67] text-xs uppercase">
                   <tr>
-                    <th className="p-3">DSR Code</th>
+                    <th className="p-3">Item Code</th>
                     <th className="p-3">Work Item</th>
                     <th className="p-3">Unit</th>
                     <th className="p-3 text-right">Indicative Rate</th>
@@ -311,7 +311,7 @@ export default function SubServiceDetail() {
 
             <div className="flex items-start gap-2 text-xs text-[#6B6B67]">
               <FiInfo className="shrink-0 mt-0.5 text-[#07558F]" />
-              <span>Rates shown follow approved CPWD DSR item definitions and vary depending on final drawings, quantities, and site conditions.</span>
+              <span>Rates shown are indicative starting rates and vary depending on final drawings, quantities, and site conditions.</span>
             </div>
           </div>
         )}

@@ -4,12 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { FiCheckCircle, FiShield, FiAward, FiArrowRight, FiUsers, FiMapPin, FiCompass } from 'react-icons/fi'
 import { metrics, teamMembers as mockTeamMembers } from '../data/mockData'
 import axios from 'axios'
-import { COMPANY_INFO } from '../utils/companyInfo'
+import { useCompanyInfo } from '../context/CompanyContextStore'
 
 const API = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
 
 const About = () => {
   const { t } = useTranslation('common')
+  const { company } = useCompanyInfo()
   const [liveMembers, setLiveMembers] = useState([])
   const [companyInfo, setCompanyInfo] = useState(null)
   const [dynamicStats, setDynamicStats] = useState([])
@@ -253,24 +254,24 @@ const About = () => {
             <div className="border border-[#D8D8D2] bg-white p-6 space-y-3 flex flex-col justify-between">
               <div className="space-y-3">
                 <div className="font-medium text-xs font-bold uppercase text-[#07558F]">
-                  {COMPANY_INFO.hq.label}
+                  {company.hq.label}
                 </div>
                 <h3 className="font-display text-lg font-bold text-[#111822]">
-                  {COMPANY_INFO.hq.title}
+                  {company.hq.title}
                 </h3>
                 <p className="text-xs text-[#444440] leading-relaxed">
-                  {COMPANY_INFO.hq.fullAddress}. Central corporate administration, client advisory, and project coordination.
+                  {company.hq.fullAddress}. Central corporate administration, client advisory, and project coordination.
                 </p>
               </div>
               <div className="font-medium text-xs text-[#6B6B67] pt-2 border-t border-[#F0EFEA] space-y-1">
-                <div>Direct: {COMPANY_INFO.hq.phones.join(', ')}</div>
-                <a href={COMPANY_INFO.hq.directionsUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-[#07558F] font-bold hover:underline">
+                <div>Direct: {(company.hq.phones || []).join(', ')}</div>
+                <a href={company.hq.directionsUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-[#07558F] font-bold hover:underline">
                   Get Directions →
                 </a>
               </div>
             </div>
 
-            {COMPANY_INFO.branches.map((branch) => (
+            {(company.branches || []).map((branch) => (
               <div key={branch.id} className="border border-[#D8D8D2] bg-white p-6 space-y-3 flex flex-col justify-between">
                 <div className="space-y-3">
                   <div className={`font-medium text-xs font-bold uppercase ${branch.accentClass}`}>
@@ -280,22 +281,24 @@ const About = () => {
                     {branch.title}
                   </h3>
                   <p className="text-xs text-[#444440] leading-relaxed">
-                    {branch.fullAddress}. {branch.description}
+                    {branch.fullAddress}{branch.description ? `. ${branch.description}` : ''}
                   </p>
                 </div>
                 <div className="font-medium text-xs text-[#6B6B67] pt-2 border-t border-[#F0EFEA] space-y-1">
                   <div>
-                    {branch.phones.map((p, idx) => (
-                      <span key={p.value}>
+                    {(branch.phones || []).map((p, idx) => (
+                      <span key={`${p.value}-${idx}`}>
                         {idx > 0 ? ' | ' : ''}
                         {p.label === 'Mobile' ? 'Mob: ' : 'Ph: '}
                         {p.value}
                       </span>
                     ))}
                   </div>
-                  <a href={branch.directionsUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-[#07558F] font-bold hover:underline">
-                    Get Directions →
-                  </a>
+                  {branch.directionsUrl && (
+                    <a href={branch.directionsUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-[#07558F] font-bold hover:underline">
+                      Get Directions →
+                    </a>
+                  )}
                 </div>
               </div>
             ))}

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import adminApi from '../../utils/adminApi';
+import CalculatorSettingsPanel from '../../components/admin/CalculatorSettingsPanel';
 
 const CATEGORIES = [
   'All Categories',
@@ -50,6 +51,7 @@ const AdminDsrRates = () => {
   const [settingsLoading, setSettingsLoading] = useState(false);
 
   // User role check for confidential settings and import permissions
+  const [mainTab, setMainTab] = useState('rates'); // 'rates' | 'settings'
   const adminUser = (() => {
     try { return JSON.parse(localStorage.getItem('admin_user') || '{}'); }
     catch { return {}; }
@@ -111,7 +113,6 @@ const AdminDsrRates = () => {
   })();
 
   const fetchItems = useCallback(async () => {
-    setLoading(true);
     setError('');
     try {
       const params = { limit: 200 };
@@ -130,15 +131,40 @@ const AdminDsrRates = () => {
       }
     } catch (err) {
       console.error('Failed to load DSR rates:', err);
-      setError('Failed to load DSR rates from server.');
+      setError('Failed to load construction rates from server.');
     } finally {
       setLoading(false);
     }
   }, [selectedCategory, search]);
 
   useEffect(() => {
-    fetchItems();
-  }, [fetchItems]);
+    let active = true;
+    (async () => {
+      try {
+        const params = { limit: 200 };
+        if (selectedCategory !== 'All Categories') params.category = selectedCategory;
+        if (search.trim()) params.search = search.trim();
+
+        const res = await adminApi.get('/dsr/admin/items', { params });
+        if (!active) return;
+        setItems(res.data.data || []);
+        setMeta(res.data.meta || { total: 0, activeCount: 0, verifiedCount: 0 });
+        if (res.data.settings) {
+          setSettings(res.data.settings);
+          setGlobalMinLoading(String(res.data.settings.loadingMin || 15));
+          setGlobalMaxLoading(String(res.data.settings.loadingMax || 20));
+          setGlobalCostIndex(String(res.data.settings.locationIndex || 100));
+          setGlobalIsActive(Boolean(res.data.settings.isEstimatorActive));
+        }
+      } catch (err) {
+        console.error('Failed to load DSR rates:', err);
+        if (active) setError('Failed to load construction rates from server.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [selectedCategory, search]);
 
   const handleOpenAdd = () => {
     setEditingItem(null);
@@ -240,7 +266,7 @@ const AdminDsrRates = () => {
       fetchItems();
     } catch (err) {
       console.error('Save failed:', err);
-      setModalError(err.response?.data?.error || 'Failed to save DSR item.');
+      setModalError(err.response?.data?.error || 'Failed to save rate item.');
     } finally {
       setModalLoading(false);
     }
@@ -334,7 +360,7 @@ const AdminDsrRates = () => {
       const url = window.URL.createObjectURL(new Blob([res.data]));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `Neevevara_DSR_2023_Rates_${new Date().toISOString().slice(0, 10)}.csv`);
+      link.setAttribute('download', `Neevevara_Standard_Rates_${new Date().toISOString().slice(0, 10)}.csv`);
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -362,7 +388,7 @@ const AdminDsrRates = () => {
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'text/csv' }));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', 'Neevevara_DSR_Import_Template.csv');
+      link.setAttribute('download', 'Neevevara_Rate_Import_Template.csv');
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -526,13 +552,33 @@ const AdminDsrRates = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border-neutral">
         <div>
           <h1 className="text-xl font-display font-bold text-graphite uppercase tracking-tight">
-            DSR 2023 Rate Library & CMS
+            Standard Rate Library & CMS
           </h1>
           <p className="text-xs text-soft-grey mt-0.5">
-            CPWD DSR 2023 source rates, audited overrides, contractor loading range (15%–20%), and client quote ranges.
+            Base construction source rates, audited overrides, contractor loading range (15%–20%), and client quote ranges.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
+          <div className="inline-flex bg-[#F1F5F9] p-1 rounded border border-border-neutral mr-1">
+            <button
+              type="button"
+              onClick={() => setMainTab('rates')}
+              className={`px-3 py-1 text-xs font-semibold rounded-xs transition-colors ${
+                mainTab === 'rates' ? 'bg-brand-blue text-white' : 'text-soft-grey hover:text-graphite'
+              }`}
+            >
+              Rate Library
+            </button>
+            <button
+              type="button"
+              onClick={() => setMainTab('settings')}
+              className={`px-3 py-1 text-xs font-semibold rounded-xs transition-colors ${
+                mainTab === 'settings' ? 'bg-brand-blue text-white' : 'text-soft-grey hover:text-graphite'
+              }`}
+            >
+              Calculator Settings
+            </button>
+          </div>
           {isAdminOrSuper && (
             <button
               onClick={() => setIsSettingsModalOpen(true)}
@@ -568,11 +614,15 @@ const AdminDsrRates = () => {
         </div>
       </div>
 
+      {mainTab === 'settings' ? (
+        <CalculatorSettingsPanel />
+      ) : (
+        <>
       {/* ── KPI Cards ── */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-sm border border-border-neutral shadow-xs">
           <div className="text-[10px] font-bold uppercase tracking-widest text-soft-grey font-display">
-            Total DSR Items
+            Total Rate Items
           </div>
           <div className="text-2xl font-bold font-display text-graphite mt-1">{meta.total}</div>
         </div>
@@ -658,12 +708,12 @@ const AdminDsrRates = () => {
 
       {/* ── Data Table ── */}
       {loading ? (
-        <div className="py-12 text-center text-xs text-soft-grey">Loading DSR rates...</div>
+        <div className="py-12 text-center text-xs text-soft-grey">Loading rate library...</div>
       ) : error ? (
         <div className="py-6 text-center text-xs text-red-600 bg-red-50 border border-red-200 rounded">{error}</div>
       ) : items.length === 0 ? (
         <div className="py-12 text-center text-xs text-soft-grey bg-white rounded border border-border-neutral">
-          No DSR items found matching your filters.
+          No rate items found matching your filters.
         </div>
       ) : (
         <div className="bg-white rounded border border-border-neutral overflow-hidden shadow-xs">
@@ -675,7 +725,7 @@ const AdminDsrRates = () => {
                   <th className="py-3 px-4 font-bold">Title & Description</th>
                   <th className="py-3 px-3 font-bold">Category</th>
                   <th className="py-3 px-3 font-bold">Unit</th>
-                  <th className="py-3 px-3 font-bold text-right text-amber-800">Base DSR (₹)</th>
+                  <th className="py-3 px-3 font-bold text-right text-amber-800">Base Rate (₹)</th>
                   <th className="py-3 px-4 font-bold text-right text-emerald-700">Quoted Range (₹)</th>
                   <th className="py-3 px-3 font-bold text-center">Verified</th>
                   <th className="py-3 px-3 font-bold text-center">Status</th>
@@ -769,6 +819,8 @@ const AdminDsrRates = () => {
           </div>
         </div>
       )}
+        </>
+      )}
 
       {/* ── Add / Edit Item Modal ── */}
       {isModalOpen && (
@@ -776,7 +828,7 @@ const AdminDsrRates = () => {
           <div className="bg-white rounded-sm border border-border-neutral shadow-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between p-4 border-b border-border-neutral">
               <h2 className="text-sm font-display font-bold uppercase tracking-tight text-graphite">
-                {editingItem ? `Edit DSR Item ${editingItem.itemNo}` : 'Add New DSR 2023 Item'}
+                {editingItem ? `Edit Rate Item ${editingItem.itemNo}` : 'Add New Rate Item'}
               </h2>
               <button
                 onClick={() => setIsModalOpen(false)}
@@ -883,7 +935,7 @@ const AdminDsrRates = () => {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                   <div>
-                    <label className="block font-medium text-amber-900 mb-1">Base DSR (₹) *</label>
+                    <label className="block font-medium text-amber-900 mb-1">Base Rate (₹) *</label>
                     <input
                       type="number"
                       step="0.01"
@@ -1001,7 +1053,7 @@ const AdminDsrRates = () => {
 
             <form onSubmit={handleApplyOverride} className="p-5 space-y-4 text-xs">
               <p className="text-soft-grey">
-                Override the base rate or loading range with audit traceability. The original CPWD value remains preserved in history.
+                Override the base rate or loading range with audit traceability. The original base value remains preserved in history.
               </p>
 
               <div>
@@ -1042,7 +1094,7 @@ const AdminDsrRates = () => {
                 <textarea
                   rows="2"
                   required
-                  placeholder="e.g. Approved CPWD Correction Slip 08 Nov 2025 by Chief Engineer"
+                  placeholder="e.g. Approved Rate Revision 08 Nov 2025 by Chief Engineer"
                   value={overrideReason}
                   onChange={(e) => setOverrideReason(e.target.value)}
                   className="w-full px-3 py-1.5 border border-border-neutral rounded bg-surface-white"
@@ -1076,7 +1128,7 @@ const AdminDsrRates = () => {
           <div className="bg-white rounded-sm border border-border-neutral shadow-lg max-w-md w-full">
             <div className="flex items-center justify-between p-4 border-b border-border-neutral">
               <h2 className="text-sm font-display font-bold uppercase tracking-tight text-graphite">
-                Global DSR Loading Settings
+                Global Rate Loading Settings
               </h2>
               <button
                 onClick={() => setIsSettingsModalOpen(false)}
@@ -1186,10 +1238,10 @@ const AdminDsrRates = () => {
                 <span className="material-symbols-outlined text-brand-blue text-[26px]">upload_file</span>
                 <div>
                   <h2 className="text-base font-display font-bold uppercase tracking-tight text-graphite">
-                    DSR CSV Upload & Bulk Import
+                    Rate CSV Upload & Bulk Import
                   </h2>
                   <p className="text-[11px] text-soft-grey">
-                    Import CPWD DSR rates via canonical CSV. Preview validated server staging before committing.
+                    Import construction rates via canonical CSV. Preview validated server staging before committing.
                   </p>
                 </div>
               </div>
@@ -1504,7 +1556,7 @@ const AdminDsrRates = () => {
                               <span className="material-symbols-outlined text-amber-700 text-[18px] shrink-0 mt-0.5">shield</span>
                               <div>
                                 <span className="font-semibold">Verified Protection Active: </span>
-                                {previewData.summary.conflictCount} item(s) in this CSV match officially verified DSR items. Bulk import will <span className="font-bold underline">NEVER</span> overwrite verified items or custom audited overrides. Matching verified records will be safely preserved.
+                                {previewData.summary.conflictCount} item(s) in this CSV match officially verified rate items. Bulk import will <span className="font-bold underline">NEVER</span> overwrite verified items or custom audited overrides. Matching verified records will be safely preserved.
                               </div>
                             </div>
                           )}
@@ -1666,7 +1718,7 @@ const AdminDsrRates = () => {
                                   ) : (
                                     <>
                                       <span className="material-symbols-outlined text-[16px]">task_alt</span>
-                                      Commit Batch to DSR
+                                      Commit Rate Batch
                                     </>
                                   )}
                                 </button>
@@ -1684,7 +1736,7 @@ const AdminDsrRates = () => {
                   <div className="flex items-center justify-between">
                     <div>
                       <h3 className="text-xs font-bold uppercase tracking-wider font-display text-graphite">
-                        DSR Import Batch Audit Log
+                        Rate Import Batch Audit Log
                       </h3>
                       <p className="text-[11px] text-soft-grey mt-0.5">
                         Permanent audit trail of uploaded CSV batches, SHA-256 signatures, and commit outcomes.

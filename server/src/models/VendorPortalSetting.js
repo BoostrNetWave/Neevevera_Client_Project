@@ -5,6 +5,7 @@ const DEFAULT_EDITABLE_FIELDS = [
   'companyName',
   'phone',
   'vendorType',
+  'vendorTypes',
   'addressLine',
   'city',
   'state',

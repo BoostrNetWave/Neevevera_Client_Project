@@ -77,6 +77,10 @@ export function serializeVendor(vendorDoc, options = {}) {
     _id: obj._id,
     applicantType: obj.applicantType,
     vendorType: obj.vendorType || (obj.applicantType === 'freelancer' ? 'Engineer / Consultant' : 'Contractor'),
+    vendorTypes: Array.isArray(obj.vendorTypes) && obj.vendorTypes.length > 0
+      ? obj.vendorTypes
+      : [obj.vendorType || (obj.applicantType === 'freelancer' ? 'Engineer / Consultant' : 'Contractor')],
+    documents: Array.isArray(obj.documents) ? obj.documents : [],
     companyName: obj.companyName || '',
     contactPerson: obj.contactPerson || '',
     email: obj.email || '',
@@ -102,6 +106,7 @@ export function serializeVendor(vendorDoc, options = {}) {
     nomineeRelationship: obj.nomineeRelationship || '',
     message: obj.message || '',
     status: obj.status || 'pending-review',
+    isInternalVendor: Boolean(obj.isInternalVendor),
     adminNotes: obj.adminNotes || '',
     reviewedBy: obj.reviewedBy || '',
     reviewedAt: obj.reviewedAt || null,

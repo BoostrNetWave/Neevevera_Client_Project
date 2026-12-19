@@ -9,12 +9,18 @@
  *   matching the exact brand colors (Blue #07558F, Red #C62828, Green #075638).
  *   For `variant="stacked"`, the full official `/neevevara-logo.png` is preserved intact.
  */
+import { useCompanyInfo } from '../../context/CompanyContextStore'
+
 const BrandLogo = ({ variant = 'horizontal', className = '' }) => {
+  const { company } = useCompanyInfo()
+  const customLogo = variant === 'stacked' ? (company.logoDark || company.logoLight) : company.logoLight
+
   if (variant === 'stacked') {
     return (
       <img
-        alt="Neevevara Private Limited"
-        src="/neevevara-logo.png"
+        alt={company.name || 'Neevevara Private Limited'}
+        src={customLogo || '/neevevara-logo.png'}
+        onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/neevevara-logo.png' }}
         className={`h-14 sm:h-16 w-auto object-contain select-none ${className}`}
       />
     )
@@ -43,17 +49,23 @@ const BrandLogo = ({ variant = 'horizontal', className = '' }) => {
   return (
     <div className={`inline-flex items-center gap-2 sm:gap-3 shrink-0 ${className}`}>
       <img
-        alt="Neevevara Emblem"
-        src="/neevevara-mark.png"
+        alt={`${company.shortName || 'Neevevara'} Emblem`}
+        src={company.logoLight || '/neevevara-mark.png'}
         className="h-9 sm:h-11 w-auto object-contain shrink-0 select-none transition-transform duration-200 group-hover:scale-[1.02]"
         onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/neevevara-logo.png' }}
       />
       <div className="flex flex-col justify-center leading-none">
-        <span className="font-display font-extrabold tracking-tight text-[17px] min-[375px]:text-[19px] sm:text-[22px] leading-none">
-          <span className="text-[#07558F]">NEEV</span>
-          <span className="text-[#C62828]">E</span>
-          <span className="text-[#075638]">VARA</span>
-        </span>
+        {company.shortName && company.shortName.toUpperCase() !== 'NEEVEVARA' ? (
+          <span className="font-display font-extrabold tracking-tight text-[17px] min-[375px]:text-[19px] sm:text-[22px] leading-none text-[#07558F]">
+            {company.shortName}
+          </span>
+        ) : (
+          <span className="font-display font-extrabold tracking-tight text-[17px] min-[375px]:text-[19px] sm:text-[22px] leading-none">
+            <span className="text-[#07558F]">NEEV</span>
+            <span className="text-[#C62828]">E</span>
+            <span className="text-[#075638]">VARA</span>
+          </span>
+        )}
         <span className="font-sans font-semibold text-[#2B3038] text-[7.5px] min-[375px]:text-[8.5px] sm:text-[9.5px] tracking-[0.14em] sm:tracking-[0.2em] uppercase mt-1 leading-none">
           PRIVATE LIMITED
         </span>

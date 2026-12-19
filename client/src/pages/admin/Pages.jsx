@@ -24,6 +24,16 @@ const SECTION_TYPES = [
   { type: 'gallery', label: 'Gallery' },
   { type: 'cards', label: 'Cards' },
   { type: 'cta', label: 'Call to Action' },
+  { type: 'form', label: 'Custom Form' },
+];
+
+const FORM_FIELD_TYPES = [
+  { value: 'text', label: 'Short Text' },
+  { value: 'email', label: 'Email' },
+  { value: 'phone', label: 'Phone Number' },
+  { value: 'number', label: 'Number' },
+  { value: 'textarea', label: 'Long Message / Textarea' },
+  { value: 'select', label: 'Dropdown Select' },
 ];
 
 const INTERNAL_ROUTES = [
@@ -39,15 +49,6 @@ const INTERNAL_ROUTES = [
   { value: '/careers', label: 'Careers (/careers)' },
   { value: '/contact', label: 'Contact (/contact)' },
   { value: '/enquiry', label: 'Enquiry Page (/enquiry)' },
-];
-
-const CORE_NAV_REFERENCE = [
-  { label: 'Home', path: '/', placement: 'Main Navbar (Fixed)' },
-  { label: 'About', path: '/about', placement: 'Main Navbar (Fixed)' },
-  { label: 'Services', path: '/services', placement: 'Main Navbar (Fixed)' },
-  { label: 'Projects', path: '/projects', placement: 'Main Navbar (Fixed)' },
-  { label: 'Contact', path: '/contact', placement: 'Main Navbar (Fixed)' },
-  { label: 'Book Site Visit / Cost Estimator / Gallery / Team / Careers / Vendors / Insights', path: 'Various', placement: 'More Dropdown (Fixed)' },
 ];
 
 function toSlug(val) {
@@ -74,6 +75,20 @@ function createEmptySection(type) {
       type === 'cards'
         ? [{ title: '', description: '', imageUrl: '', button: { label: '', linkType: 'internal', target: '' } }]
         : [],
+    formFields:
+      type === 'form'
+        ? [
+            { id: `fld_${Date.now()}_1`, label: 'Full Name', type: 'text', placeholder: 'Enter your name', required: true, options: [] },
+            { id: `fld_${Date.now()}_2`, label: 'Email Address', type: 'email', placeholder: 'Enter your email', required: true, options: [] },
+            { id: `fld_${Date.now()}_3`, label: 'Phone Number', type: 'phone', placeholder: 'Enter your phone number', required: true, options: [] },
+            { id: `fld_${Date.now()}_4`, label: 'Message / Details', type: 'textarea', placeholder: 'Share your details...', required: false, options: [] },
+          ]
+        : [],
+    submitLabel: type === 'form' ? 'Submit Enquiry' : '',
+    successMessage:
+      type === 'form'
+        ? 'Thank you! Your submission has been received. Our team will get back to you.'
+        : '',
     button: { label: '', linkType: 'internal', target: '' },
     secondaryButton: { label: '', linkType: 'enquiry', target: '/enquiry' },
   };
@@ -193,22 +208,38 @@ const AdminPages = () => {
   // Media Picker target
   const [mediaTarget, setMediaTarget] = useState(null); // { sectionIndex, mode: 'single'|'gallery'|'card', cardIndex? }
 
-  // Navigation inline edits map
+  // Full dynamic Website Navigation Management
+  const [navItems, setNavItems] = useState([]);
   const [navDrafts, setNavDrafts] = useState({});
   const [savingNavId, setSavingNavId] = useState(null);
+  const [newNavForm, setNewNavForm] = useState({
+    label: '',
+    path: '',
+    description: '',
+    placement: 'more',
+    order: 20,
+  });
 
   const loadPages = useCallback(async () => {
     try {
-      const res = await adminApi.get('/pages/admin');
-      const list = Array.isArray(res.data?.data) ? res.data.data : [];
+      const [pagesRes, navRes] = await Promise.all([
+        adminApi.get('/pages/admin'),
+        adminApi.get('/pages/admin/nav-items'),
+      ]);
+      const list = Array.isArray(pagesRes.data?.data) ? pagesRes.data.data : [];
+      const navList = Array.isArray(navRes.data?.data) ? navRes.data.data : [];
       setPages(list);
+      setNavItems(navList);
+
       const drafts = {};
-      for (const p of list) {
-        drafts[p._id] = {
-          navPlacement: p.navPlacement || 'none',
-          navLabel: p.navLabel || '',
-          navDescription: p.navDescription || '',
-          navOrder: p.navOrder || 0,
+      for (const item of navList) {
+        drafts[item._id] = {
+          label: item.label || '',
+          description: item.description || '',
+          path: item.path || '/',
+          placement: item.placement || 'more',
+          order: item.order ?? 0,
+          isVisible: item.isVisible ?? true,
         };
       }
       setNavDrafts(drafts);
@@ -223,8 +254,44 @@ const AdminPages = () => {
   }, []);
 
   useEffect(() => {
-    loadPages();
-  }, [loadPages]);
+    let active = true;
+    (async () => {
+      try {
+        const [pagesRes, navRes] = await Promise.all([
+          adminApi.get('/pages/admin'),
+          adminApi.get('/pages/admin/nav-items'),
+        ]);
+        if (!active) return;
+        const list = Array.isArray(pagesRes.data?.data) ? pagesRes.data.data : [];
+        const navList = Array.isArray(navRes.data?.data) ? navRes.data.data : [];
+        setPages(list);
+        setNavItems(navList);
+
+        const drafts = {};
+        for (const item of navList) {
+          drafts[item._id] = {
+            label: item.label || '',
+            description: item.description || '',
+            path: item.path || '/',
+            placement: item.placement || 'more',
+            order: item.order ?? 0,
+            isVisible: item.isVisible ?? true,
+          };
+        }
+        setNavDrafts(drafts);
+      } catch (err) {
+        if (active) {
+          setBanner({
+            type: 'error',
+            text: err?.response?.data?.message || 'Unable to load pages.',
+          });
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
 
   const startNewPage = () => {
     setForm(EMPTY_PAGE);
@@ -354,18 +421,94 @@ const AdminPages = () => {
     }
   };
 
-  const handleSaveNavigation = async (pageId) => {
-    const draft = navDrafts[pageId];
+  const handleSaveNavItem = async (navId) => {
+    const draft = navDrafts[navId];
     if (!draft) return;
-    setSavingNavId(pageId);
+    setSavingNavId(navId);
     try {
-      await adminApi.patch(`/pages/admin/${pageId}/navigation`, draft);
+      await adminApi.put(`/pages/admin/nav-items/${navId}`, draft);
       await loadPages();
-      setBanner({ type: 'success', text: 'Navigation placement updated.' });
+      setBanner({ type: 'success', text: 'Navigation menu item updated.' });
     } catch (err) {
       setBanner({
         type: 'error',
         text: err?.response?.data?.message || 'Unable to update navigation.',
+      });
+    } finally {
+      setSavingNavId(null);
+    }
+  };
+
+  const handleAddCustomNavItem = async (e) => {
+    e.preventDefault();
+    if (!newNavForm.label.trim() || !newNavForm.path.trim()) return;
+    setSavingNavId('new');
+    try {
+      await adminApi.post('/pages/admin/nav-items', newNavForm);
+      setNewNavForm({ label: '', path: '', description: '', placement: 'more', order: 20 });
+      await loadPages();
+      setBanner({ type: 'success', text: 'Navigation link added.' });
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text: err?.response?.data?.message || 'Unable to add navigation link.',
+      });
+    } finally {
+      setSavingNavId(null);
+    }
+  };
+
+  const handleDeleteNavItem = async (item) => {
+    if (!window.confirm(`Remove "${item.label}" from website navigation? You can re-add it anytime.`)) return;
+    try {
+      await adminApi.delete(`/pages/admin/nav-items/${item._id}`);
+      await loadPages();
+      setBanner({ type: 'success', text: `"${item.label}" removed from navigation.` });
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text: err?.response?.data?.message || 'Unable to delete link.',
+      });
+    }
+  };
+
+  const handleMoveNavItem = async (groupItems, idx, direction) => {
+    const swapIdx = idx + direction;
+    if (swapIdx < 0 || swapIdx >= groupItems.length) return;
+    const reordered = [...groupItems];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(swapIdx, 0, moved);
+
+    const payload = reordered.map((it, i) => ({
+      id: it._id,
+      order: i + 1,
+      placement: it.placement,
+    }));
+
+    setSavingNavId(moved._id);
+    try {
+      await adminApi.put('/pages/admin/nav-items/reorder', { items: payload });
+      await loadPages();
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text: err?.response?.data?.message || 'Unable to reorder navigation.',
+      });
+    } finally {
+      setSavingNavId(null);
+    }
+  };
+
+  const handleRestoreDefaultNav = async () => {
+    setSavingNavId('restore');
+    try {
+      const res = await adminApi.post('/pages/admin/nav-items/restore-defaults');
+      await loadPages();
+      setBanner({ type: 'success', text: res.data?.message || 'Default navigation items restored.' });
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text: err?.response?.data?.message || 'Unable to restore defaults.',
       });
     } finally {
       setSavingNavId(null);
@@ -471,7 +614,7 @@ const AdminPages = () => {
                 Close Preview
               </button>
             </div>
-            <DynamicPageRenderer sections={form.sections} />
+            <DynamicPageRenderer sections={form.sections} preview />
           </div>
         ) : (
           <div className="space-y-6">
@@ -574,7 +717,7 @@ const AdminPages = () => {
 
               {form.sections.length === 0 ? (
                 <div className="bg-white border border-dashed border-[#CBD5E1] rounded-sm p-10 text-center text-sm text-[#64748B]">
-                  Add a section above (Hero, Text, Image + Text, Gallery, Cards, or Call to Action) to build your page.
+                  Add a section above (Hero, Text, Image + Text, Gallery, Cards, Call to Action, or Custom Form) to build your page.
                 </div>
               ) : (
                 form.sections.map((sec, idx) => {
@@ -644,14 +787,16 @@ const AdminPages = () => {
                         </div>
                       </div>
 
-                      {['hero', 'text', 'image_text', 'cards', 'cta'].includes(sec.type) && (
+                      {['hero', 'text', 'image_text', 'cards', 'cta', 'form'].includes(sec.type) && (
                         <div>
-                          <label className="block text-xs font-semibold text-[#334155] mb-1">Body Text</label>
+                          <label className="block text-xs font-semibold text-[#334155] mb-1">
+                            {sec.type === 'form' ? 'Form Intro / Supporting Text' : 'Body Text'}
+                          </label>
                           <textarea
                             rows={sec.type === 'text' ? 5 : 3}
                             value={sec.body || ''}
                             onChange={(e) => updateSection(idx, { body: e.target.value })}
-                            placeholder="Write plain text content..."
+                            placeholder={sec.type === 'form' ? 'Short note displayed above the form...' : 'Write plain text content...'}
                             className="w-full px-3 py-2 text-sm border border-[#CBD5E1] rounded-xs"
                           />
                         </div>
@@ -856,6 +1001,178 @@ const AdminPages = () => {
                         </div>
                       )}
 
+                      {/* Custom Form Builder */}
+                      {sec.type === 'form' && (
+                        <div className="p-3.5 bg-[#FAF9F6] border border-[#E2E8F0] rounded-xs space-y-4">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-semibold text-[#334155] mb-1">
+                                Submit Button Label
+                              </label>
+                              <input
+                                type="text"
+                                value={sec.submitLabel || ''}
+                                onChange={(e) => updateSection(idx, { submitLabel: e.target.value })}
+                                placeholder="e.g. Submit Request"
+                                className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#CBD5E1] rounded-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-semibold text-[#334155] mb-1">
+                                Confirmation Message After Submit
+                              </label>
+                              <input
+                                type="text"
+                                value={sec.successMessage || ''}
+                                onChange={(e) => updateSection(idx, { successMessage: e.target.value })}
+                                placeholder="Thank you! Our team will contact you shortly."
+                                className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#CBD5E1] rounded-xs"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between pt-1">
+                            <span className="text-xs font-semibold text-[#0A2540]">
+                              Form Fields ({(sec.formFields || []).length}) — submissions go to Enquiries &amp; email Admin
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateSection(idx, {
+                                  formFields: [
+                                    ...(sec.formFields || []),
+                                    {
+                                      id: `fld_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+                                      label: 'New Field',
+                                      type: 'text',
+                                      placeholder: '',
+                                      required: false,
+                                      options: [],
+                                    },
+                                  ],
+                                })
+                              }
+                              className="px-3 py-1 bg-[#0A2540] text-white text-xs font-semibold rounded-xs inline-flex items-center gap-1"
+                            >
+                              <FiPlus size={13} />
+                              <span>Add Field</span>
+                            </button>
+                          </div>
+
+                          <div className="space-y-2.5">
+                            {(sec.formFields || []).map((field, fIdx) => (
+                              <div key={field.id || fIdx} className="bg-white border border-[#CBD5E1] rounded-xs p-3 space-y-2.5">
+                                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+                                  <div className="sm:col-span-4">
+                                    <label className="block text-[11px] text-[#64748B] mb-0.5">Field Label *</label>
+                                    <input
+                                      type="text"
+                                      value={field.label || ''}
+                                      onChange={(e) => {
+                                        const next = sec.formFields.map((it, fi) =>
+                                          fi === fIdx ? { ...it, label: e.target.value } : it
+                                        );
+                                        updateSection(idx, { formFields: next });
+                                      }}
+                                      placeholder="e.g. Plot Location"
+                                      className="w-full px-2.5 py-1.5 text-xs border border-[#CBD5E1] rounded-xs"
+                                    />
+                                  </div>
+
+                                  <div className="sm:col-span-3">
+                                    <label className="block text-[11px] text-[#64748B] mb-0.5">Input Type</label>
+                                    <select
+                                      value={field.type || 'text'}
+                                      onChange={(e) => {
+                                        const next = sec.formFields.map((it, fi) =>
+                                          fi === fIdx ? { ...it, type: e.target.value } : it
+                                        );
+                                        updateSection(idx, { formFields: next });
+                                      }}
+                                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#CBD5E1] rounded-xs"
+                                    >
+                                      {FORM_FIELD_TYPES.map((ft) => (
+                                        <option key={ft.value} value={ft.value}>
+                                          {ft.label}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+
+                                  <div className="sm:col-span-3">
+                                    <label className="block text-[11px] text-[#64748B] mb-0.5">Placeholder</label>
+                                    <input
+                                      type="text"
+                                      value={field.placeholder || ''}
+                                      onChange={(e) => {
+                                        const next = sec.formFields.map((it, fi) =>
+                                          fi === fIdx ? { ...it, placeholder: e.target.value } : it
+                                        );
+                                        updateSection(idx, { formFields: next });
+                                      }}
+                                      placeholder="Helper hint..."
+                                      className="w-full px-2.5 py-1.5 text-xs border border-[#CBD5E1] rounded-xs"
+                                    />
+                                  </div>
+
+                                  <div className="sm:col-span-2 flex items-center justify-between pt-4 sm:pt-0 gap-2">
+                                    <label className="inline-flex items-center gap-1.5 text-xs text-[#334155] cursor-pointer">
+                                      <input
+                                        type="checkbox"
+                                        checked={Boolean(field.required)}
+                                        onChange={(e) => {
+                                          const next = sec.formFields.map((it, fi) =>
+                                            fi === fIdx ? { ...it, required: e.target.checked } : it
+                                          );
+                                          updateSection(idx, { formFields: next });
+                                        }}
+                                      />
+                                      <span>Required</span>
+                                    </label>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateSection(idx, {
+                                          formFields: sec.formFields.filter((_, fi) => fi !== fIdx),
+                                        })
+                                      }
+                                      className="text-red-600 hover:underline text-xs"
+                                      title="Remove Field"
+                                    >
+                                      Remove
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {field.type === 'select' && (
+                                  <div>
+                                    <label className="block text-[11px] text-[#64748B] mb-0.5">
+                                      Dropdown Options (comma separated)
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={Array.isArray(field.options) ? field.options.join(', ') : field.options || ''}
+                                      onChange={(e) => {
+                                        const opts = e.target.value
+                                          .split(',')
+                                          .map((s) => s.trim())
+                                          .filter(Boolean);
+                                        const next = sec.formFields.map((it, fi) =>
+                                          fi === fIdx ? { ...it, options: opts } : it
+                                        );
+                                        updateSection(idx, { formFields: next });
+                                      }}
+                                      placeholder="e.g. Residential, Commercial, Renovation"
+                                      className="w-full px-2.5 py-1.5 text-xs border border-[#CBD5E1] rounded-xs"
+                                    />
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
                       {/* Section Primary Button */}
                       {['hero', 'text', 'image_text', 'cta'].includes(sec.type) && (
                         <ButtonConfigEditor
@@ -1043,132 +1360,248 @@ const AdminPages = () => {
 
       {activeTab === 'navigation' && (
         <div className="space-y-6">
-          <div className="bg-white border border-[#E2E8F0] rounded-sm p-5 space-y-4">
+          {/* Add Custom Navigation Link */}
+          <form onSubmit={handleAddCustomNavItem} className="bg-white border border-[#E2E8F0] rounded-sm p-5 space-y-4">
             <div>
-              <h2 className="font-display text-lg font-bold text-[#0A2540]">Dynamic Page Navigation Controls</h2>
+              <h2 className="font-display text-lg font-bold text-[#0A2540]">Add Navigation Link</h2>
               <p className="text-xs text-[#64748B] mt-0.5">
-                Choose independently whether each page appears in the Main Navbar, inside the More Dropdown, or stays hidden. Only published pages show publicly.
+                Every website menu item (core links and dynamic pages) is editable below. You can also add custom links here.
               </p>
             </div>
-
-            {pages.length === 0 ? (
-              <p className="text-sm text-[#64748B]">Create a page first to assign it to the navbar or More dropdown.</p>
-            ) : (
-              <div className="space-y-3">
-                {pages.map((p) => {
-                  const draft = navDrafts[p._id] || {
-                    navPlacement: p.navPlacement || 'none',
-                    navLabel: p.navLabel || '',
-                    navDescription: p.navDescription || '',
-                    navOrder: p.navOrder || 0,
-                  };
-                  return (
-                    <div
-                      key={p._id}
-                      className="p-4 bg-[#FAF9F6] border border-[#E2E8F0] rounded-xs grid grid-cols-1 lg:grid-cols-12 gap-3 items-end"
-                    >
-                      <div className="lg:col-span-3">
-                        <div className="font-semibold text-sm text-[#0A2540]">{p.title}</div>
-                        <div className="text-xs font-mono text-[#64748B]">/{p.slug}</div>
-                        {p.status !== 'published' && (
-                          <span className="inline-block mt-1 text-[11px] text-amber-700 font-medium">
-                            Draft — publish to display on site
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="lg:col-span-2">
-                        <label className="block text-[11px] font-semibold text-[#334155] mb-1">Placement</label>
-                        <select
-                          value={draft.navPlacement}
-                          onChange={(e) =>
-                            setNavDrafts((prev) => ({
-                              ...prev,
-                              [p._id]: { ...draft, navPlacement: e.target.value },
-                            }))
-                          }
-                          className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#CBD5E1] rounded-xs"
-                        >
-                          <option value="none">Hidden</option>
-                          <option value="main">Main Navbar</option>
-                          <option value="more">More Dropdown</option>
-                        </select>
-                      </div>
-
-                      <div className="lg:col-span-2">
-                        <label className="block text-[11px] font-semibold text-[#334155] mb-1">Menu Label</label>
-                        <input
-                          type="text"
-                          value={draft.navLabel}
-                          onChange={(e) =>
-                            setNavDrafts((prev) => ({
-                              ...prev,
-                              [p._id]: { ...draft, navLabel: e.target.value },
-                            }))
-                          }
-                          placeholder={p.title}
-                          className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#CBD5E1] rounded-xs"
-                        />
-                      </div>
-
-                      <div className="lg:col-span-2">
-                        <label className="block text-[11px] font-semibold text-[#334155] mb-1">More Description</label>
-                        <input
-                          type="text"
-                          value={draft.navDescription}
-                          onChange={(e) =>
-                            setNavDrafts((prev) => ({
-                              ...prev,
-                              [p._id]: { ...draft, navDescription: e.target.value },
-                            }))
-                          }
-                          placeholder="Short subtitle"
-                          className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#CBD5E1] rounded-xs"
-                        />
-                      </div>
-
-                      <div className="lg:col-span-1">
-                        <label className="block text-[11px] font-semibold text-[#334155] mb-1">Order</label>
-                        <input
-                          type="number"
-                          value={draft.navOrder}
-                          onChange={(e) =>
-                            setNavDrafts((prev) => ({
-                              ...prev,
-                              [p._id]: { ...draft, navOrder: Number(e.target.value) || 0 },
-                            }))
-                          }
-                          className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#CBD5E1] rounded-xs"
-                        />
-                      </div>
-
-                      <div className="lg:col-span-2 flex justify-end">
-                        <button
-                          type="button"
-                          disabled={savingNavId === p._id}
-                          onClick={() => handleSaveNavigation(p._id)}
-                          className="w-full lg:w-auto px-4 py-1.5 bg-[#0A2540] text-white text-xs font-semibold rounded-xs"
-                        >
-                          {savingNavId === p._id ? 'Saving...' : 'Save Navigation'}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+              <div className="lg:col-span-3">
+                <label className="block text-[11px] font-semibold text-[#334155] mb-1">Menu Label *</label>
+                <input
+                  type="text"
+                  required
+                  value={newNavForm.label}
+                  onChange={(e) => setNewNavForm((p) => ({ ...p, label: e.target.value }))}
+                  placeholder="e.g. Investor Desk"
+                  className="w-full px-2.5 py-2 text-xs border border-[#CBD5E1] rounded-xs"
+                />
               </div>
-            )}
-          </div>
-
-          <div className="bg-white border border-[#E2E8F0] rounded-sm p-5">
-            <h3 className="font-display text-sm font-bold text-[#0A2540] mb-3">Existing Fixed Website Navigation</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
-              {CORE_NAV_REFERENCE.map((item) => (
-                <div key={item.label} className="p-2.5 bg-[#FAF9F6] border border-[#E2E8F0] rounded-xs">
-                  <div className="font-semibold text-[#0A2540]">{item.label}</div>
-                  <div className="text-[#64748B] mt-0.5">{item.placement}</div>
-                </div>
-              ))}
+              <div className="lg:col-span-3">
+                <label className="block text-[11px] font-semibold text-[#334155] mb-1">Path / URL *</label>
+                <input
+                  type="text"
+                  required
+                  value={newNavForm.path}
+                  onChange={(e) => setNewNavForm((p) => ({ ...p, path: e.target.value }))}
+                  placeholder="/investor-enquiry"
+                  className="w-full px-2.5 py-2 text-xs border border-[#CBD5E1] rounded-xs"
+                />
+              </div>
+              <div className="lg:col-span-2">
+                <label className="block text-[11px] font-semibold text-[#334155] mb-1">Subtitle (More Menu)</label>
+                <input
+                  type="text"
+                  value={newNavForm.description}
+                  onChange={(e) => setNewNavForm((p) => ({ ...p, description: e.target.value }))}
+                  placeholder="Short description"
+                  className="w-full px-2.5 py-2 text-xs border border-[#CBD5E1] rounded-xs"
+                />
+              </div>
+              <div className="lg:col-span-2">
+                <label className="block text-[11px] font-semibold text-[#334155] mb-1">Placement</label>
+                <select
+                  value={newNavForm.placement}
+                  onChange={(e) => setNewNavForm((p) => ({ ...p, placement: e.target.value }))}
+                  className="w-full px-2.5 py-2 text-xs bg-white border border-[#CBD5E1] rounded-xs"
+                >
+                  <option value="main">Main Navbar</option>
+                  <option value="more">More Dropdown</option>
+                  <option value="hidden">Hidden</option>
+                </select>
+              </div>
+              <div className="lg:col-span-2">
+                <button
+                  type="submit"
+                  disabled={savingNavId === 'new'}
+                  className="w-full py-2 px-3 bg-[#0A2540] text-white text-xs font-semibold rounded-xs inline-flex items-center justify-center gap-1"
+                >
+                  <FiPlus size={14} />
+                  <span>Add Link</span>
+                </button>
+              </div>
             </div>
+          </form>
+
+          {/* All Editable Website Navigation Items */}
+          <div className="bg-white border border-[#E2E8F0] rounded-sm p-5 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg font-bold text-[#0A2540]">Website Navigation Items ({navItems.length})</h2>
+                <p className="text-xs text-[#64748B] mt-0.5">
+                  Rename any link, change its destination URL, reorder with ↑ / ↓ arrows, move between Main Navbar &amp; More Dropdown, or hide / remove it.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={savingNavId === 'restore'}
+                onClick={handleRestoreDefaultNav}
+                className="px-3.5 py-2 bg-white border border-[#0A2540] text-[#0A2540] text-xs font-semibold rounded-xs hover:bg-[#EFF6FF] shrink-0"
+              >
+                {savingNavId === 'restore' ? 'Restoring...' : 'Restore Missing Default Links'}
+              </button>
+            </div>
+
+            {[
+              { placementKey: 'main', heading: 'Main Navbar Links' },
+              { placementKey: 'more', heading: 'More Dropdown Links' },
+              { placementKey: 'hidden', heading: 'Hidden / Disabled Links' },
+            ].map((group) => {
+              const groupItems = navItems
+                .filter((it) => (it.placement || 'more') === group.placementKey)
+                .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+              return (
+                <div key={group.placementKey} className="space-y-2.5 pt-2 border-t border-[#E2E8F0]">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#07558F]">
+                    {group.heading} ({groupItems.length})
+                  </h3>
+
+                  {groupItems.length === 0 ? (
+                    <p className="text-xs text-[#94A3B8] py-2">No links in {group.heading}.</p>
+                  ) : (
+                    groupItems.map((item, idx) => {
+                      const draft = navDrafts[item._id] || {
+                        label: item.label || '',
+                        description: item.description || '',
+                        path: item.path || '/',
+                        placement: item.placement || 'more',
+                        order: item.order ?? 0,
+                        isVisible: item.isVisible ?? true,
+                      };
+                      return (
+                        <div
+                          key={item._id}
+                          className="p-3.5 bg-[#FAF9F6] border border-[#E2E8F0] rounded-xs grid grid-cols-1 lg:grid-cols-12 gap-3 items-end"
+                        >
+                          <div className="lg:col-span-2">
+                            <label className="block text-[11px] font-semibold text-[#334155] mb-1">Menu Name</label>
+                            <input
+                              type="text"
+                              value={draft.label}
+                              onChange={(e) =>
+                                setNavDrafts((prev) => ({
+                                  ...prev,
+                                  [item._id]: { ...draft, label: e.target.value },
+                                }))
+                              }
+                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#CBD5E1] rounded-xs"
+                            />
+                          </div>
+
+                          <div className="lg:col-span-2">
+                            <label className="block text-[11px] font-semibold text-[#334155] mb-1">Points To (URL / Route)</label>
+                            <input
+                              type="text"
+                              disabled={Boolean(item.pageRef)}
+                              value={draft.path}
+                              onChange={(e) =>
+                                setNavDrafts((prev) => ({
+                                  ...prev,
+                                  [item._id]: { ...draft, path: e.target.value },
+                                }))
+                              }
+                              className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-[#CBD5E1] rounded-xs disabled:bg-[#F1F5F9]"
+                            />
+                          </div>
+
+                          <div className="lg:col-span-2">
+                            <label className="block text-[11px] font-semibold text-[#334155] mb-1">Placement</label>
+                            <select
+                              value={draft.placement}
+                              onChange={(e) =>
+                                setNavDrafts((prev) => ({
+                                  ...prev,
+                                  [item._id]: {
+                                    ...draft,
+                                    placement: e.target.value,
+                                    isVisible: e.target.value !== 'hidden',
+                                  },
+                                }))
+                              }
+                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#CBD5E1] rounded-xs"
+                            >
+                              <option value="main">Main Navbar</option>
+                              <option value="more">More Dropdown</option>
+                              <option value="hidden">Hidden (Off)</option>
+                            </select>
+                          </div>
+
+                          <div className="lg:col-span-2">
+                            <label className="block text-[11px] font-semibold text-[#334155] mb-1">Subtitle (More Menu)</label>
+                            <input
+                              type="text"
+                              value={draft.description}
+                              onChange={(e) =>
+                                setNavDrafts((prev) => ({
+                                  ...prev,
+                                  [item._id]: { ...draft, description: e.target.value },
+                                }))
+                              }
+                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#CBD5E1] rounded-xs"
+                            />
+                          </div>
+
+                          <div className="lg:col-span-1">
+                            <label className="block text-[11px] font-semibold text-[#334155] mb-1">Order</label>
+                            <input
+                              type="number"
+                              value={draft.order}
+                              onChange={(e) =>
+                                setNavDrafts((prev) => ({
+                                  ...prev,
+                                  [item._id]: { ...draft, order: Number(e.target.value) || 0 },
+                                }))
+                              }
+                              className="w-full px-2.5 py-1.5 text-xs bg-white border border-[#CBD5E1] rounded-xs"
+                            />
+                          </div>
+
+                          <div className="lg:col-span-3 flex flex-wrap items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              disabled={idx === 0 || savingNavId === item._id}
+                              onClick={() => handleMoveNavItem(groupItems, idx, -1)}
+                              title="Move Up"
+                              className="px-2 py-1.5 bg-white border border-[#CBD5E1] disabled:opacity-40 text-xs font-bold rounded-xs"
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === groupItems.length - 1 || savingNavId === item._id}
+                              onClick={() => handleMoveNavItem(groupItems, idx, 1)}
+                              title="Move Down"
+                              className="px-2 py-1.5 bg-white border border-[#CBD5E1] disabled:opacity-40 text-xs font-bold rounded-xs"
+                            >
+                              ↓
+                            </button>
+                            <button
+                              type="button"
+                              disabled={savingNavId === item._id}
+                              onClick={() => handleSaveNavItem(item._id)}
+                              className="px-3 py-1.5 bg-[#0A2540] text-white text-xs font-semibold rounded-xs"
+                            >
+                              {savingNavId === item._id ? 'Saving...' : 'Save'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteNavItem(item)}
+                              className="px-2.5 py-1.5 bg-white border border-red-200 text-red-600 text-xs font-medium rounded-xs"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

@@ -1,12 +1,48 @@
 import crypto from 'crypto';
 import DynamicPage, {
   PAGE_SECTION_TYPES,
+  FORM_FIELD_TYPES,
   BUTTON_LINK_TYPES,
   NAV_PLACEMENTS,
   RESERVED_PAGE_SLUGS,
 } from '../models/DynamicPage.js';
+import NavItem, { DEFAULT_NAV_ITEMS } from '../models/NavItem.js';
+import Enquiry from '../models/Enquiry.js';
+import { notifyEnquirySubmitted } from '../utils/emailNotifications.js';
 import { claimDocMedia, syncDocMediaUsage, releaseDocMedia } from '../utils/mediaFields.js';
 import { escapeRegex } from '../utils/sanitize.js';
+
+async function ensureDefaultNavItemsSeeded() {
+  const totalCount = await NavItem.countDocuments();
+  if (totalCount === 0) {
+    await NavItem.insertMany(DEFAULT_NAV_ITEMS, { ordered: false }).catch(() => {});
+  }
+}
+
+async function syncDynamicPageNavItem(page) {
+  if (!page) return;
+  await ensureDefaultNavItemsSeeded();
+  const key = `page-${page._id}`;
+  const placement =
+    page.navPlacement === 'main' ? 'main' : page.navPlacement === 'more' ? 'more' : 'hidden';
+
+  await NavItem.findOneAndUpdate(
+    { key },
+    {
+      key,
+      label: page.navLabel || page.title,
+      description: page.navDescription || page.title,
+      path: `/${page.slug}`,
+      icon: 'article',
+      placement,
+      order: Number(page.navOrder) || 100,
+      isVisible: page.status === 'published' && !page.isDeleted && placement !== 'hidden',
+      isSystem: false,
+      pageRef: page._id,
+    },
+    { upsert: true, returnDocument: 'after' }
+  );
+}
 
 function slugifyTitle(str) {
   return String(str || '')
@@ -101,6 +137,27 @@ function sanitizeSections(rawSections) {
         }))
       : [];
 
+    const cleanFormFields =
+      sec.type === 'form' && Array.isArray(sec.formFields)
+        ? sec.formFields
+            .filter((f) => f && String(f.label || '').trim())
+            .slice(0, 30)
+            .map((f) => ({
+              id: String(f.id || '').trim() || `fld_${crypto.randomBytes(3).toString('hex')}`,
+              label: String(f.label).trim().slice(0, 120),
+              type: FORM_FIELD_TYPES.includes(f.type) ? f.type : 'text',
+              placeholder: String(f.placeholder || '').trim().slice(0, 160),
+              required: Boolean(f.required),
+              options: Array.isArray(f.options)
+                ? f.options.map((o) => String(o || '').trim()).filter(Boolean).slice(0, 30)
+                : String(f.options || '')
+                    .split(',')
+                    .map((o) => o.trim())
+                    .filter(Boolean)
+                    .slice(0, 30),
+            }))
+        : [];
+
     return {
       id: String(sec.id || '').trim() || `sec_${crypto.randomBytes(4).toString('hex')}`,
       type: sec.type,
@@ -112,6 +169,20 @@ function sanitizeSections(rawSections) {
       imagePosition: sec.imagePosition === 'right' ? 'right' : 'left',
       images: sec.type === 'gallery' ? cleanImages : [],
       cards: sec.type === 'cards' ? cleanCards : [],
+      formFields: cleanFormFields,
+      submitLabel:
+        sec.type === 'form'
+          ? String(sec.submitLabel || 'Submit Form').trim().slice(0, 80) || 'Submit Form'
+          : 'Submit Form',
+      successMessage:
+        sec.type === 'form'
+          ? String(
+              sec.successMessage ||
+                'Thank you! Your submission has been received. Our team will get back to you.'
+            )
+              .trim()
+              .slice(0, 300)
+          : '',
       button: sanitizeButton(sec.button),
       secondaryButton: sanitizeButton(sec.secondaryButton),
     };
@@ -137,29 +208,41 @@ function normalizeAndValidateSlug(rawSlug, titleFallback) {
 
 // GET /api/pages/public/nav
 export const getPublicNavPages = async (req, res) => {
-  const pages = await DynamicPage.find({
-    status: 'published',
-    isDeleted: false,
-    navPlacement: { $in: ['main', 'more'] },
-  })
-    .sort({ navOrder: 1, title: 1 })
-    .select('title slug navPlacement navLabel navDescription navOrder')
-    .lean();
+  await ensureDefaultNavItemsSeeded();
+
+  const [navDocs, publishedPages] = await Promise.all([
+    NavItem.find({ isVisible: true, placement: { $in: ['main', 'more'] } })
+      .sort({ order: 1, label: 1 })
+      .lean(),
+    DynamicPage.find({ status: 'published', isDeleted: false })
+      .select('_id title slug navPlacement navLabel navDescription navOrder')
+      .lean(),
+  ]);
+
+  const publishedPageIds = new Set(publishedPages.map((p) => String(p._id)));
 
   const main = [];
   const more = [];
 
-  for (const p of pages) {
-    const item = {
-      id: p._id,
-      slug: p.slug,
-      to: `/${p.slug}`,
-      label: p.navLabel || p.title,
-      desc: p.navDescription || p.title,
-      navOrder: p.navOrder || 0,
+  for (const item of navDocs) {
+    // If linked to a DynamicPage, only expose publicly if that page is published
+    if (item.pageRef && !publishedPageIds.has(String(item.pageRef))) {
+      continue;
+    }
+
+    const mapped = {
+      id: item._id,
+      key: item.key,
+      to: item.path,
+      label: item.label,
+      desc: item.description || item.label,
+      icon: item.icon || 'article',
+      order: item.order || 0,
+      isDynamic: !item.isSystem,
     };
-    if (p.navPlacement === 'main') main.push(item);
-    else if (p.navPlacement === 'more') more.push(item);
+
+    if (item.placement === 'main') main.push(mapped);
+    else if (item.placement === 'more') more.push(mapped);
   }
 
   res.json({ success: true, data: { main, more } });
@@ -181,6 +264,95 @@ export const getPublicPageBySlug = async (req, res) => {
   }
 
   res.json({ success: true, data: page });
+};
+
+// POST /api/pages/public/:slug/submit — Submit a custom form section from a published Dynamic Page
+export const submitDynamicPageForm = async (req, res) => {
+  const slug = String(req.params.slug || '').trim().toLowerCase();
+  const page = await DynamicPage.findOne({
+    slug,
+    status: 'published',
+    isDeleted: false,
+  }).lean();
+
+  if (!page) {
+    return res.status(404).json({ success: false, message: 'Published page not found.' });
+  }
+
+  const sectionId = String(req.body.sectionId || '').trim();
+  const formSection = (page.sections || []).find(
+    (sec) => sec.type === 'form' && (!sectionId || sec.id === sectionId)
+  );
+  if (!formSection) {
+    return res.status(404).json({ success: false, message: 'Form section not found on this page.' });
+  }
+
+  const values = req.body.values && typeof req.body.values === 'object' ? req.body.values : {};
+  const fields = Array.isArray(formSection.formFields) ? formSection.formFields : [];
+  if (fields.length === 0) {
+    return res.status(400).json({ success: false, message: 'This form has no configured fields yet.' });
+  }
+
+  const summaryLines = [];
+  let extractedName = '';
+  let extractedEmail = '';
+  let extractedPhone = '';
+  let extractedOrg = '';
+
+  for (const field of fields) {
+    const rawVal = values[field.id] ?? values[field.label] ?? '';
+    const strVal = String(rawVal).trim();
+
+    if (field.required && !strVal) {
+      return res.status(400).json({
+        success: false,
+        message: `Please fill in "${field.label}".`,
+      });
+    }
+
+    if (strVal && field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(strVal)) {
+      return res.status(400).json({
+        success: false,
+        message: `Please enter a valid email address for "${field.label}".`,
+      });
+    }
+
+    if (strVal) {
+      summaryLines.push(`${field.label}: ${strVal}`);
+      const lowerLabel = field.label.toLowerCase();
+      if (field.type === 'email' && !extractedEmail) extractedEmail = strVal.toLowerCase();
+      else if (field.type === 'phone' && !extractedPhone) extractedPhone = strVal;
+      else if (!extractedOrg && /company|organization|firm/i.test(lowerLabel)) extractedOrg = strVal;
+      else if (!extractedName && /name/i.test(lowerLabel)) extractedName = strVal;
+    }
+  }
+
+  if (summaryLines.length === 0) {
+    return res.status(400).json({ success: false, message: 'Please complete at least one field before submitting.' });
+  }
+
+  const enquiry = await Enquiry.create({
+    type: 'general',
+    name: (extractedName || 'Website Form Submission').slice(0, 120),
+    email: (extractedEmail || 'no-email-provided@neevevara.local').slice(0, 254),
+    phone: (extractedPhone || 'Not provided').slice(0, 20),
+    organization: extractedOrg.slice(0, 200),
+    service: `Page Form: ${formSection.heading || page.title}`.slice(0, 120),
+    projectScope: `Page: ${page.title} (/${page.slug})\n${summaryLines.join('\n')}`.slice(0, 2000),
+    source: `dynamic-page:${page.slug}`,
+    ipAddress: req.ip,
+    userAgent: req.headers['user-agent'],
+  });
+
+  notifyEnquirySubmitted(enquiry);
+
+  res.status(201).json({
+    success: true,
+    message:
+      formSection.successMessage ||
+      'Thank you! Your submission has been received. Our team will get back to you.',
+    data: { id: enquiry._id },
+  });
 };
 
 // ── Admin CMS Routes ─────────────────────────────────────────────────────────
@@ -258,6 +430,7 @@ export const createPage = async (req, res) => {
   });
 
   await claimDocMedia('DynamicPage', page);
+  await syncDynamicPageNavItem(page);
 
   res.status(201).json({ success: true, data: page });
 };
@@ -329,6 +502,7 @@ export const updatePage = async (req, res) => {
   });
 
   await syncDocMediaUsage('DynamicPage', current, updated);
+  await syncDynamicPageNavItem(updated);
 
   res.json({ success: true, data: updated });
 };
@@ -353,6 +527,7 @@ export const togglePublishPage = async (req, res) => {
   }
   page.updatedBy = req.user._id;
   await page.save();
+  await syncDynamicPageNavItem(page);
 
   res.json({ success: true, data: page });
 };
@@ -382,6 +557,7 @@ export const updatePageNavigation = async (req, res) => {
 
   page.updatedBy = req.user._id;
   await page.save();
+  await syncDynamicPageNavItem(page);
 
   res.json({ success: true, data: page });
 };
@@ -398,7 +574,170 @@ export const deletePage = async (req, res) => {
     navPlacement: 'none',
     updatedBy: req.user._id,
   });
+  await NavItem.deleteOne({ pageRef: page._id });
   await releaseDocMedia('DynamicPage', page);
 
   res.json({ success: true, message: 'Page deleted.' });
+};
+
+// ── Admin: Full Website Navigation Management (All Menu Items Editable) ──────
+
+// GET /api/pages/admin/nav-items
+export const getAdminNavItems = async (req, res) => {
+  await ensureDefaultNavItemsSeeded();
+  const items = await NavItem.find()
+    .sort({ placement: 1, order: 1, label: 1 })
+    .populate('pageRef', 'title slug status')
+    .lean();
+
+  res.json({ success: true, data: items });
+};
+
+// POST /api/pages/admin/nav-items — add custom link/route item
+export const createNavItem = async (req, res) => {
+  const label = String(req.body.label || '').trim().slice(0, 60);
+  const path = String(req.body.path || '').trim().slice(0, 300);
+  if (!label || !path) {
+    return res.status(400).json({ success: false, message: 'Label and destination path are required.' });
+  }
+  const safePath = path.startsWith('/') || /^https?:\/\//i.test(path) ? path : `/${path}`;
+  const key = `custom-${slugifyTitle(label)}-${crypto.randomBytes(3).toString('hex')}`;
+  const placement = ['main', 'more', 'hidden'].includes(req.body.placement) ? req.body.placement : 'more';
+
+  const item = await NavItem.create({
+    key,
+    label,
+    description: String(req.body.description || '').trim().slice(0, 120),
+    path: safePath,
+    icon: String(req.body.icon || 'article').trim().slice(0, 60),
+    placement,
+    order: Number(req.body.order) || 100,
+    isVisible: req.body.isVisible !== undefined ? Boolean(req.body.isVisible) : placement !== 'hidden',
+    isSystem: false,
+    updatedBy: req.user._id,
+  });
+
+  res.status(201).json({ success: true, data: item });
+};
+
+// PUT /api/pages/admin/nav-items/:id — rename, move, reorder, toggle visibility
+export const updateNavItem = async (req, res) => {
+  const item = await NavItem.findById(req.params.id);
+  if (!item) {
+    return res.status(404).json({ success: false, message: 'Navigation item not found.' });
+  }
+
+  if (req.body.label !== undefined) {
+    const label = String(req.body.label).trim().slice(0, 60);
+    if (!label) return res.status(400).json({ success: false, message: 'Label cannot be empty.' });
+    item.label = label;
+  }
+  if (req.body.description !== undefined) {
+    item.description = String(req.body.description).trim().slice(0, 120);
+  }
+  if (req.body.path !== undefined && !item.pageRef) {
+    const p = String(req.body.path).trim().slice(0, 300);
+    if (p) item.path = p.startsWith('/') || /^https?:\/\//i.test(p) ? p : `/${p}`;
+  }
+  if (req.body.icon !== undefined) {
+    item.icon = String(req.body.icon).trim().slice(0, 60) || 'article';
+  }
+  if (req.body.placement !== undefined && ['main', 'more', 'hidden'].includes(req.body.placement)) {
+    item.placement = req.body.placement;
+    if (req.body.isVisible === undefined) {
+      item.isVisible = req.body.placement !== 'hidden';
+    }
+  }
+  if (req.body.order !== undefined) {
+    item.order = Number(req.body.order) || 0;
+  }
+  if (req.body.isVisible !== undefined) {
+    item.isVisible = Boolean(req.body.isVisible);
+  }
+
+  item.updatedBy = req.user._id;
+  await item.save();
+
+  // Keep linked DynamicPage nav fields synchronized
+  if (item.pageRef) {
+    const pageNavPlacement = item.placement === 'main' ? 'main' : item.placement === 'more' ? 'more' : 'none';
+    await DynamicPage.findByIdAndUpdate(item.pageRef, {
+      navPlacement: pageNavPlacement,
+      navLabel: item.label,
+      navDescription: item.description,
+      navOrder: item.order,
+    });
+  }
+
+  res.json({ success: true, data: item });
+};
+
+// PUT /api/pages/admin/nav-items/reorder — bulk reorder & placement updates
+export const reorderNavItems = async (req, res) => {
+  const items = Array.isArray(req.body.items) ? req.body.items : [];
+  if (items.length === 0) {
+    return res.status(400).json({ success: false, message: 'Items list is required.' });
+  }
+
+  const ops = items
+    .filter((entry) => entry && entry.id)
+    .map((entry, idx) => {
+      const update = {
+        order: entry.order !== undefined ? Number(entry.order) : idx + 1,
+        updatedBy: req.user._id,
+      };
+      if (entry.placement && ['main', 'more', 'hidden'].includes(entry.placement)) {
+        update.placement = entry.placement;
+        update.isVisible = entry.placement !== 'hidden';
+      }
+      return {
+        updateOne: {
+          filter: { _id: entry.id },
+          update: { $set: update },
+        },
+      };
+    });
+
+  if (ops.length > 0) {
+    await NavItem.bulkWrite(ops);
+  }
+
+  const updated = await NavItem.find()
+    .sort({ placement: 1, order: 1, label: 1 })
+    .populate('pageRef', 'title slug status')
+    .lean();
+
+  res.json({ success: true, data: updated });
+};
+
+// POST /api/pages/admin/nav-items/restore-defaults — insert any missing default links without overwriting edits
+export const restoreDefaultNavItems = async (req, res) => {
+  const existingKeys = new Set((await NavItem.find().select('key').lean()).map((i) => i.key));
+  const missing = DEFAULT_NAV_ITEMS.filter((d) => !existingKeys.has(d.key));
+  if (missing.length > 0) {
+    await NavItem.insertMany(missing, { ordered: false }).catch(() => {});
+  }
+
+  const items = await NavItem.find()
+    .sort({ placement: 1, order: 1, label: 1 })
+    .populate('pageRef', 'title slug status')
+    .lean();
+
+  res.json({
+    success: true,
+    addedCount: missing.length,
+    message: missing.length > 0 ? `Restored ${missing.length} default menu item(s).` : 'All default menu items are already present.',
+    data: items,
+  });
+};
+
+// DELETE /api/pages/admin/nav-items/:id — remove any navigation item completely
+export const deleteNavItem = async (req, res) => {
+  const item = await NavItem.findById(req.params.id);
+  if (!item) return res.status(404).json({ success: false, message: 'Navigation item not found.' });
+  await NavItem.findByIdAndDelete(req.params.id);
+  if (item.pageRef) {
+    await DynamicPage.findByIdAndUpdate(item.pageRef, { navPlacement: 'none' }).catch(() => {});
+  }
+  res.json({ success: true, message: `"${item.label}" removed from website navigation.` });
 };

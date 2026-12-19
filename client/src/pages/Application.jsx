@@ -282,7 +282,7 @@ const Application = () => {
                   disabled={status === 'loading'}
                   value={formData.skills}
                   onChange={(e) => setFormData({ ...formData, skills: e.target.value })}
-                  placeholder="AutoCAD, STAAD Pro, Revit, RCC Design, IS 456, Primavera P6, MS Project, BOQ Preparation, CPWD Norms..."
+                  placeholder="AutoCAD, STAAD Pro, Revit, RCC Design, IS 456, Primavera P6, MS Project, BOQ Preparation, NBC Norms..."
                   className="w-full text-xs font-medium px-3 py-2.5 bg-[#FAF9F6] border border-[#D8D8D2] focus:outline-none focus:border-[#07558F]"
                 ></textarea>
                 <p className="text-[10px] text-[#6B6B67] mt-0.5">List software tools, design codes, and site skills separated by commas.</p>

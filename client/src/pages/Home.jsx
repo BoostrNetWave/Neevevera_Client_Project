@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { COMPANY_INFO } from '../utils/companyInfo';
+import { useCompanyInfo } from '../context/CompanyContextStore';
 import {
   services as mockServices,
   projects as mockProjects
@@ -14,11 +14,11 @@ const getItemKey = (item) => item?._id || item?.id || item?.slug;
 
 const Home = () => {
   const { t } = useTranslation('common');
+  const { company } = useCompanyInfo();
   const [homeData, setHomeData] = useState(null);
   const [liveServices, setLiveServices] = useState([]);
   const [liveProjects, setLiveProjects] = useState([]);
   const [liveTestimonials, setLiveTestimonials] = useState([]);
-  const [loading, setLoading] = useState(true);
 
   // Home Enquiry Form State (Fully wired to backend /api/enquiries)
   const [enquiryForm, setEnquiryForm] = useState({
@@ -73,7 +73,7 @@ const Home = () => {
       setFormError(
         err.response?.data?.error ||
         err.response?.data?.message ||
-        'Failed to submit enquiry. Please check your network or call our engineering desk directly at +91 8596911655.'
+        `Failed to submit enquiry. Please check your network or call our engineering desk directly at ${company.phone || '+91 8596911655'}.`
       );
     }
   };
@@ -124,8 +124,6 @@ const Home = () => {
         }
       } catch (err) {
         console.error('Failed to load homepage data:', err);
-      } finally {
-        setLoading(false);
       }
     };
 
@@ -280,14 +278,14 @@ const Home = () => {
                 <span className="w-2 h-2 rounded-full bg-brand-green"></span>
               </div>
               <div>
-                <h3 className="font-display text-xl sm:text-2xl font-extrabold text-graphite uppercase">{COMPANY_INFO.director.name}</h3>
-                <p className="text-xs text-brand-blue font-semibold uppercase pt-0.5">{COMPANY_INFO.director.title} • {COMPANY_INFO.name}</p>
-                <p className="text-xs text-soft-grey pt-1">Direct: <a href={`tel:${COMPANY_INFO.director.phone.replace(/\s+/g, '')}`} className="font-semibold text-graphite hover:text-brand-blue">{COMPANY_INFO.director.phone}</a></p>
+                <h3 className="font-display text-xl sm:text-2xl font-extrabold text-graphite uppercase">{company.director.name}</h3>
+                <p className="text-xs text-brand-blue font-semibold uppercase pt-0.5">{company.director.title} • {company.name}</p>
+                <p className="text-xs text-soft-grey pt-1">Direct: <a href={`tel:${company.director.phone.replace(/\s+/g, '')}`} className="font-semibold text-graphite hover:text-brand-blue">{company.director.phone}</a></p>
               </div>
               <div className="bg-surface-muted p-4 space-y-1.5 border-l-2 border-brand-blue rounded-r-sm">
                 <span className="text-[11px] text-soft-grey uppercase font-semibold">Technical Charter &amp; Credentials</span>
-                <p className="font-display text-sm text-graphite font-bold">{COMPANY_INFO.director.credentials}</p>
-                <p className="text-xs text-soft-grey leading-relaxed">{COMPANY_INFO.director.registrations} Chartered Structural &amp; Civil Engineer</p>
+                <p className="font-display text-sm text-graphite font-bold">{company.director.credentials}</p>
+                <p className="text-xs text-soft-grey leading-relaxed">{company.director.registrations} Chartered Structural &amp; Civil Engineer</p>
               </div>
               <p className="text-xs text-soft-grey leading-relaxed">
                 Direct oversight on project engineering, subgrade stability, foundation designs, and statutory compliance across Odisha, Andaman &amp; Nicobar, and West Bengal.
@@ -537,32 +535,35 @@ const Home = () => {
             <div className="lg:col-span-5 bg-white border border-border-neutral p-6 sm:p-7 rounded-sm shadow-sm flex flex-col justify-between space-y-6">
               <div className="space-y-4">
                 <span className="text-[11px] font-bold text-brand-blue uppercase tracking-widest font-display">
-                  {COMPANY_INFO.hq.label}
+                  {company.hq.label}
                 </span>
                 <h3 className="font-display text-xl font-bold text-graphite uppercase">
-                  {COMPANY_INFO.hq.title}
+                  {company.hq.title}
                 </h3>
 
                 <div className="text-xs text-soft-grey space-y-2.5 pt-1">
                   <div className="flex items-start gap-2.5">
                     <span className="material-symbols-outlined text-brand-blue text-[18px] shrink-0 mt-0.5">location_on</span>
-                    <span>{COMPANY_INFO.hq.fullAddress}</span>
+                    <span>{company.hq.fullAddress}</span>
                   </div>
                   <div className="flex items-center gap-2.5">
                     <span className="material-symbols-outlined text-brand-blue text-[18px] shrink-0">call</span>
                     <div className="flex flex-wrap gap-x-2">
-                      <a href="tel:+918596911655" className="font-bold text-graphite hover:text-brand-blue transition-colors">+91 8596911655</a>
-                      <span>•</span>
-                      <a href="tel:06744110763" className="font-bold text-graphite hover:text-brand-blue transition-colors">0674-4110763</a>
+                      {company.hq.phones.map((ph, idx) => (
+                        <span key={ph} className="inline-flex items-center gap-x-2">
+                          {idx > 0 && <span>•</span>}
+                          <a href={`tel:${ph.replace(/\s+/g, '')}`} className="font-bold text-graphite hover:text-brand-blue transition-colors">{ph}</a>
+                        </span>
+                      ))}
                     </div>
                   </div>
                   <div className="flex items-center gap-2.5">
                     <span className="material-symbols-outlined text-brand-blue text-[18px] shrink-0">mail</span>
-                    <a href={`mailto:${COMPANY_INFO.hq.email}`} className="font-bold text-brand-blue hover:underline">{COMPANY_INFO.hq.email}</a>
+                    <a href={`mailto:${company.hq.email}`} className="font-bold text-brand-blue hover:underline">{company.hq.email}</a>
                   </div>
                   <div className="flex items-center gap-2.5">
                     <span className="material-symbols-outlined text-brand-blue text-[18px] shrink-0">schedule</span>
-                    <span>Call Timings: {COMPANY_INFO.supportHours}</span>
+                    <span>Call Timings: {company.supportHours}</span>
                   </div>
                 </div>
               </div>
@@ -570,8 +571,8 @@ const Home = () => {
               {/* Interactive Google Map Embed */}
               <div className="w-full h-52 sm:h-60 rounded border border-border-neutral overflow-hidden bg-surface-muted relative">
                 <iframe
-                  title="Neevevara Corporate Headquarters — Bhubaneswar"
-                  src={COMPANY_INFO.hq.mapEmbedUrl}
+                  title="Neevevara Corporate Headquarters"
+                  src={company.hq.mapEmbedUrl}
                   width="100%"
                   height="100%"
                   style={{ border: 0 }}
@@ -584,7 +585,7 @@ const Home = () => {
 
               <div className="pt-2 border-t border-border-neutral flex flex-wrap items-center justify-between gap-2 text-xs text-soft-grey">
                 <a
-                  href={COMPANY_INFO.hq.directionsUrl}
+                  href={company.hq.directionsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="font-bold text-brand-blue hover:underline uppercase text-[11px]"
@@ -717,7 +718,7 @@ const Home = () => {
 
                     <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <span className="text-[11px] text-soft-grey">
-                        Call Timings: {COMPANY_INFO.supportHours}
+                        Call Timings: {company.supportHours}
                       </span>
                       <button
                         type="submit"

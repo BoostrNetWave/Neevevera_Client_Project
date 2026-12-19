@@ -132,7 +132,7 @@ export default function PartnerTerms() {
                   <strong>Accurate Representation:</strong> Partners must not misrepresent project capabilities, statutory licenses, engineering certifications, or delivery timelines.
                 </li>
                 <li>
-                  <strong>Confidentiality &amp; Non-Circumvention:</strong> Technical drawings, pricing schedules, and proprietary CPWD DSR rate models shared during collaboration remain confidential and may not be diverted to competing builders.
+                  <strong>Confidentiality &amp; Non-Circumvention:</strong> Technical drawings, pricing schedules, and proprietary project cost models shared during collaboration remain confidential and may not be diverted to competing builders.
                 </li>
               </ul>
             </section>

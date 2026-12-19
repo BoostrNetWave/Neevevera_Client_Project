@@ -91,13 +91,13 @@ export function getDsrRatesForService({ serviceCategory = '', subServiceTitle = 
   const sqftVal = Number(lowest?.rateSqft || 0);
   const startingRateLabel = rateVal > 0
     ? sqftVal > 0
-      ? `DSR Basis: From ₹${rateVal.toLocaleString('en-IN')}/${firstUnit} (₹${sqftVal.toLocaleString('en-IN')}/sq.ft)`
-      : `DSR Basis: From ₹${rateVal.toLocaleString('en-IN')}/${firstUnit}`
+      ? `Indicative Rate: From ₹${rateVal.toLocaleString('en-IN')}/${firstUnit} (₹${sqftVal.toLocaleString('en-IN')}/sq.ft)`
+      : `Indicative Rate: From ₹${rateVal.toLocaleString('en-IN')}/${firstUnit}`
     : '';
 
   return {
     matchedItems: matchedItems.slice(0, 6),
-    rateBasis: 'CPWD DSR 2023 (Indicative Client Rates)',
+    rateBasis: 'Indicative Standard Construction Rates',
     startingRateLabel,
   };
 }

@@ -243,7 +243,7 @@ const Services = () => {
                 All Services Comply with NBC 2016, IS Codes &amp; Statutory Requirements
               </h4>
               <p className="text-xs text-[#6B6B67] font-medium mt-1">
-                Chartered Engineer oversight on every project. IS 456, IS 800, IS 1893, IRC:112, and CPWD norms.
+                Chartered Engineer oversight on every project. IS 456, IS 800, IS 1893, IRC:112, and NBC norms.
               </p>
             </div>
             <Link

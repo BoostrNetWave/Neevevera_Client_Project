@@ -1,76 +1,106 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  FiSearch,
-  FiPlus,
-  FiTrash2,
   FiCheck,
-  FiFileText,
+  FiChevronDown,
+  FiChevronUp,
   FiDownload,
+  FiLoader,
+  FiPlus,
+  FiSearch,
   FiShare2,
-  FiArrowRight,
-  FiInfo,
-  FiLayers,
-  FiCalendar,
-  FiMapPin,
-  FiHome,
+  FiTrash2,
+  FiX,
+  FiAlertCircle,
 } from 'react-icons/fi';
-import { DSR_ITEMS as INITIAL_DSR_ITEMS, DSR_CATEGORIES } from '../data/dsrRates';
+import api from '../services/api';
+import { DSR_ITEMS as FALLBACK_DSR_ITEMS, DSR_CATEGORIES as FALLBACK_CATEGORIES } from '../data/dsrRates';
 
-// CPWD PAR 2025 Approved Reference Base Rates (Odisha Base Index = 100)
-const PAR_BUILDING_TYPES = [
+const FALLBACK_UI = {
+  pageHeading: 'Construction Cost Calculator',
+  pageDescription: 'Estimate your project cost using our Item-Wise Cost Calculator or Plinth Area Calculator.',
+  dsrTabLabel: 'Item-Wise Cost Calculator',
+  areaTabLabel: 'Plinth Area Calculator',
+  areaSectionHeading: 'Plinth Area Calculator',
+  projectTypeLabel: 'Building / Project Type',
+  projectTypePlaceholder: 'Select building type',
+  areaLabel: 'Floor-Wise Plinth Area',
+  areaPlaceholder: '1000',
+  unitLabel: 'Unit',
+  locationLabel: 'City / Location',
+  finishQualityLabel: 'Finish Quality',
+  estimatedCostLabel: 'Estimated Project Cost',
+  areaDisclaimerText: 'Final cost may vary depending on materials, specifications and site conditions.',
+  workItemsSectionHeading: 'Item-Wise Cost Calculator',
+  searchPlaceholder: 'Search work items',
+  allCategoriesLabel: 'All Categories',
+  quantityLabel: 'Quantity',
+  estimatedItemCostLabel: 'Estimated Cost',
+  addToEstimateLabel: 'Add to Estimate',
+  detailsButtonLabel: 'Details',
+  hideDetailsButtonLabel: 'Hide Details',
+  rateSourcePrefix: 'Standard Rate Basis',
+  quickTemplatesHeading: 'Quick Templates',
+  summaryHeading: 'Your Estimate',
+  selectedItemsEmptyText: 'No work items added yet. Select items from the list to build your estimate.',
+  totalLabel: 'Estimated Total',
+  requestQuoteLabel: 'Request a Quote',
+  clearEstimateLabel: 'Clear All',
+  emptySearchMessage: 'No work items match your search. Try a different keyword or category.',
+  loadingMessage: 'Loading rate schedule...',
+  errorMessage: 'Unable to load latest rates right now. Showing standard schedule.',
+  quotationSuccessMessage: 'Your estimate request has been submitted. Our team will get back to you shortly.',
+  dsrDisclaimerText: 'Indicative cost based on standard construction rates. Final project pricing is confirmed after site inspection.',
+};
+
+const FALLBACK_PAR_BUILDING_TYPES = [
+  { id: 'residential_rcc', name: 'Residential Building (RCC)', baseRateSqft: 1850, rateRangeMax: 2150 },
+  { id: 'commercial_office', name: 'Commercial & Office Building (RCC)', baseRateSqft: 2200, rateRangeMax: 2600 },
+  { id: 'institutional_school', name: 'Institutional / School Building', baseRateSqft: 1980, rateRangeMax: 2350 },
+  { id: 'industrial_shed', name: 'Industrial Shed & PEB Warehouse', baseRateSqft: 1450, rateRangeMax: 1750 },
+];
+
+const FALLBACK_PAR_LOCATIONS = [
+  { id: 'bhubaneswar', name: 'Bhubaneswar / Khurda', costIndex: 100 },
+  { id: 'cuttack', name: 'Cuttack Municipal Area', costIndex: 102 },
+  { id: 'puri', name: 'Puri Coastal Zone', costIndex: 105 },
+  { id: 'rourkela', name: 'Rourkela / Sundargarh', costIndex: 108 },
+  { id: 'berhampur', name: 'Berhampur / Ganjam', costIndex: 104 },
+  { id: 'other_odisha', name: 'Other Odisha Districts', costIndex: 103 },
+];
+
+const FALLBACK_TEMPLATES = [
   {
-    id: 'residential_rcc',
-    name: 'Residential Building (RCC Framed Structure)',
-    sub: 'CPWD PAR 2025 Table 1.1 — Normal Foundation, 3.35m Floor Height',
-    baseRateSqft: 1850,
-    rateRangeMax: 2150,
-    baseDurationMonths: 6,
-    durationPerFloorMonths: 1.5,
+    id: 'painting',
+    name: '2BHK Painting Template',
+    isActive: true,
+    items: [
+      { itemNo: '13.80.1', quantity: 350 },
+      { itemNo: '13.41.1', quantity: 350 },
+      { itemNo: '13.43.1', quantity: 350 },
+      { itemNo: '13.90.1', quantity: 150 },
+    ],
   },
   {
-    id: 'commercial_office',
-    name: 'Commercial & Office Building (RCC Framed)',
-    sub: 'CPWD PAR 2025 Table 2.1 — Heavy Floor Loading, Fire Norms',
-    baseRateSqft: 2200,
-    rateRangeMax: 2600,
-    baseDurationMonths: 8,
-    durationPerFloorMonths: 2,
-  },
-  {
-    id: 'institutional_school',
-    name: 'Institutional / School Building',
-    sub: 'CPWD PAR 2025 Table 3.2 — Large Spans, Wide Corridors',
-    baseRateSqft: 1980,
-    rateRangeMax: 2350,
-    baseDurationMonths: 7,
-    durationPerFloorMonths: 1.5,
-  },
-  {
-    id: 'industrial_shed',
-    name: 'Industrial Shed & PEB Warehouse',
-    sub: 'CPWD PAR 2025 Section 5 — Steel Truss / Pre-Engineered Frame',
-    baseRateSqft: 1450,
-    rateRangeMax: 1750,
-    baseDurationMonths: 5,
-    durationPerFloorMonths: 1,
+    id: 'slab',
+    name: 'RCC Slab Casting (1000 sq ft)',
+    isActive: true,
+    items: [
+      { itemNo: '4.1.3', quantity: 12 },
+      { itemNo: '5.22.6', quantity: 1100 },
+      { itemNo: '5.9.1', quantity: 95 },
+    ],
   },
 ];
 
-const PAR_LOCATIONS = [
-  { id: 'bhubaneswar', name: 'Bhubaneswar / Khurda', costIndex: 100, zone: 'Central Urban' },
-  { id: 'cuttack', name: 'Cuttack Municipal Area', costIndex: 102, zone: 'Twin City Zone' },
-  { id: 'puri', name: 'Puri Coastal Heritage Zone', costIndex: 105, zone: 'High Salinity / Special Foundation' },
-  { id: 'rourkela', name: 'Rourkela / Sundargarh', costIndex: 108, zone: 'Western Industrial Belt' },
-  { id: 'berhampur', name: 'Berhampur / Ganjam', costIndex: 104, zone: 'Southern Coastal' },
-  { id: 'other_odisha', name: 'Other Odisha Districts', costIndex: 103, zone: 'State Regional Average' },
-];
+function formatINR(num) {
+  return `₹${Math.round(Number(num) || 0).toLocaleString('en-IN')}`;
+}
 
-// Helper to format active unit based on metric/imperial mode
 function getActiveUnitLabel(unit, isImperial, rateSqft) {
   if (!isImperial || !rateSqft) return unit || '';
-  const u = (unit || '').toLowerCase().trim();
+  const u = String(unit || '').toLowerCase().trim();
   if (u === 'sqm' || u === 'sq.m' || u === 'm2' || u === 'square meter') return 'sq.ft';
   if (u === 'cum' || u === 'cu.m' || u === 'm3' || u === 'cubic meter') return 'cu.ft';
   return unit || '';
@@ -78,39 +108,175 @@ function getActiveUnitLabel(unit, isImperial, rateSqft) {
 
 export default function Estimate() {
   const location = useLocation();
+  const navigate = useNavigate();
 
-  // Tab state: 'dsr' for DSR items, 'plinth' for building plinth area calculator
-  const [activeTab, setActiveTab] = useState(() => {
-    return location.pathname.includes('building') || location.hash === '#plinth'
+  // Default to DSR Rate Calculator unless #plinth / #area / building in URL
+  const [activeTab, setActiveTab] = useState(() =>
+    location.pathname.includes('building') ||
+    location.hash === '#plinth' ||
+    location.hash === '#area'
       ? 'plinth'
-      : 'dsr';
-  });
+      : 'dsr'
+  );
 
-  // ── DSR ITEMS CALCULATOR STATE ──
-  const [dsrItems, setDsrItems] = useState(INITIAL_DSR_ITEMS);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All Categories');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalItemsCount, setTotalItemsCount] = useState(INITIAL_DSR_ITEMS.length);
-  const [totalPages, setTotalPages] = useState(1);
+  // Dynamic CMS Configuration state
+  const [configLoading, setConfigLoading] = useState(true);
+  const [ui, setUi] = useState(FALLBACK_UI);
+  const [rateMeta, setRateMeta] = useState({
+    rateSource: 'Standard Construction Rate Schedule',
+    rateVersion: 'Standard Edition',
+    effectiveDate: null,
+    isEstimatorActive: false,
+  });
+  const [categorySettings, setCategorySettings] = useState([]);
+  const [quickTemplates, setQuickTemplates] = useState(FALLBACK_TEMPLATES);
+
+  // Plinth Area Calculator (PAR) state — preserves floor-wise inputs + quality multiplier
+  const [parMeta, setParMeta] = useState(null);
+  const [areaUnit, setAreaUnit] = useState('sqft'); // 'sqft' | 'sqm'
+  const [selectedBuildingId, setSelectedBuildingId] = useState('');
+  const [selectedLocationId, setSelectedLocationId] = useState('');
+  const [specQuality, setSpecQuality] = useState('standard'); // 'standard' | 'premium'
+  const [floors, setFloors] = useState([
+    { id: 1, name: 'Ground Floor', area: 1200 },
+    { id: 2, name: 'First Floor', area: 1000 },
+    { id: 3, name: 'Second Floor', area: 900 },
+  ]);
+  const [parServerResult, setParServerResult] = useState(null);
+  const [parCalculating, setParCalculating] = useState(false);
+
+  // DSR Rate Calculator state
+  const [dsrItems, setDsrItems] = useState(FALLBACK_DSR_ITEMS);
   const [isSearching, setIsSearching] = useState(false);
-  const [unitMode, setUnitMode] = useState('metric'); // 'metric' (sqm/cum) or 'imperial' (sqft)
-  const [basket, setBasket] = useState([]); // [{ itemNo, qty, customRate }]
-  const [itemQuantities, setItemQuantities] = useState({}); // local input states for items
+  const [searchError, setSearchError] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('ALL');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [unitMode, setUnitMode] = useState('metric'); // 'metric' | 'imperial'
+  const [expandedItems, setExpandedItems] = useState({});
+  const [itemQuantities, setItemQuantities] = useState({});
+  const [basket, setBasket] = useState([]);
+  const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // Debounced server-side search across entire master catalogue (300ms) with stale request cancellation
+  // Quote Modal state
+  const [quoteModalOpen, setQuoteModalOpen] = useState(false);
+  const [quoteForm, setQuoteForm] = useState({ name: '', email: '', phone: '', location: '', notes: '' });
+  const [quoteSubmitting, setQuoteSubmitting] = useState(false);
+  const [quoteError, setQuoteError] = useState('');
+  const [quoteSuccess, setQuoteSuccess] = useState('');
+
+  // Load dynamic calculator config + PAR metadata on mount
+  useEffect(() => {
+    let active = true;
+    const loadConfig = async () => {
+      try {
+        const [cfgRes, parRes] = await Promise.all([
+          api.get('/dsr/calculator-config').catch(() => null),
+          api.get('/par/public-meta').catch(() => null),
+        ]);
+        if (!active) return;
+
+        if (cfgRes?.data?.success && cfgRes.data?.data) {
+          const cfg = cfgRes.data.data;
+          setUi({ ...FALLBACK_UI, ...(cfg.uiContent || {}) });
+          setRateMeta({
+            rateSource: cfg.rateSource || 'Standard Construction Rate Schedule',
+            rateVersion: cfg.rateVersion || 'Standard Edition',
+            effectiveDate: cfg.effectiveDate || null,
+            isEstimatorActive: Boolean(cfg.isEstimatorActive),
+          });
+          if (Array.isArray(cfg.categorySettings)) {
+            setCategorySettings(cfg.categorySettings.filter((c) => c.isActive !== false));
+          }
+          if (Array.isArray(cfg.quickTemplates)) {
+            setQuickTemplates(cfg.quickTemplates.filter((t) => t.isActive !== false));
+          }
+        }
+
+        if (parRes?.data?.success && parRes.data?.data) {
+          const pData = parRes.data.data;
+          setParMeta(pData);
+          if (pData.isEnabled && pData.availableRates?.length > 0 && pData.availableLocations?.length > 0) {
+            setSelectedBuildingId(pData.availableRates[0]._id);
+            setSelectedLocationId(pData.availableLocations[0]._id);
+          } else {
+            setSelectedBuildingId(FALLBACK_PAR_BUILDING_TYPES[0].id);
+            setSelectedLocationId(FALLBACK_PAR_LOCATIONS[0].id);
+          }
+        } else {
+          setSelectedBuildingId(FALLBACK_PAR_BUILDING_TYPES[0].id);
+          setSelectedLocationId(FALLBACK_PAR_LOCATIONS[0].id);
+        }
+      } finally {
+        if (active) setConfigLoading(false);
+      }
+    };
+    loadConfig();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const usingLivePar = Boolean(
+    parMeta?.isEnabled &&
+      parMeta?.availableRates?.length > 0 &&
+      parMeta?.availableLocations?.length > 0
+  );
+
+  // Sync live PAR calculation whenever Plinth Area inputs change and PAR backend is enabled
+  useEffect(() => {
+    if (!usingLivePar || !selectedBuildingId || !selectedLocationId) {
+      return;
+    }
+    const validFloors = floors.filter((f) => (parseFloat(f.area) || 0) > 0);
+    if (validFloors.length === 0) {
+      return;
+    }
+
+    let active = true;
+    const timer = setTimeout(async () => {
+      setParCalculating(true);
+      try {
+        const res = await api.post('/par/estimate', {
+          rateId: selectedBuildingId,
+          locationId: selectedLocationId,
+          floors: validFloors.map((f) => ({
+            floorLevel: f.name,
+            area: parseFloat(f.area) || 0,
+            unit: areaUnit,
+          })),
+        });
+        if (active && res.data?.success && res.data?.data) {
+          setParServerResult(res.data.data);
+        }
+      } catch {
+        if (active) setParServerResult(null);
+      } finally {
+        if (active) setParCalculating(false);
+      }
+    }, 250);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [usingLivePar, selectedBuildingId, selectedLocationId, floors, areaUnit]);
+
+  // Search DSR Work Items (live backend when active, smooth fallback otherwise)
   useEffect(() => {
     const controller = new AbortController();
-    const timeoutId = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       setIsSearching(true);
+      setSearchError('');
       try {
         const params = new URLSearchParams({
           page: String(currentPage),
           limit: '25',
         });
         if (searchQuery.trim()) params.set('q', searchQuery.trim());
-        if (selectedCategory && selectedCategory !== 'All Categories') params.set('category', selectedCategory);
+        if (selectedCategory && selectedCategory !== 'ALL') params.set('category', selectedCategory);
 
         const res = await fetch(`/api/dsr/search?${params.toString()}`, {
           signal: controller.signal,
@@ -118,264 +284,132 @@ export default function Estimate() {
 
         if (res.ok) {
           const json = await res.json();
-          const itemsList = json?.data || json?.items;
-          if (json?.success && Array.isArray(itemsList)) {
-            setDsrItems(itemsList);
-            setTotalItemsCount(json.meta?.total ?? itemsList.length);
-            setTotalPages(json.meta?.totalPages ?? 1);
-          }
-        } else {
-          // If estimator disabled or error, fallback to local initial list filter
-          const normalized = searchQuery.trim().toLowerCase();
-          const localFiltered = INITIAL_DSR_ITEMS.filter((item) => {
-            const matchCat = selectedCategory === 'All Categories' || item.category === selectedCategory;
-            if (!matchCat) return false;
-            if (!normalized) return true;
-            return (
-              item.itemNo.toLowerCase().includes(normalized) ||
-              item.title.toLowerCase().includes(normalized) ||
-              (item.desc && item.desc.toLowerCase().includes(normalized))
-            );
-          });
-          setDsrItems(localFiltered);
-          setTotalItemsCount(localFiltered.length);
-          setTotalPages(1);
+          const list = json?.data || json?.items || [];
+          setDsrItems(list);
+          setTotalPages(json?.meta?.totalPages || 1);
+          setIsSearching(false);
+          return;
         }
       } catch (err) {
-        if (err.name !== 'AbortError') {
-          // Fallback to local items if network failed
-          const normalized = searchQuery.trim().toLowerCase();
-          const localFiltered = INITIAL_DSR_ITEMS.filter((item) => {
-            const matchCat = selectedCategory === 'All Categories' || item.category === selectedCategory;
-            if (!matchCat) return false;
-            if (!normalized) return true;
-            return (
-              item.itemNo.toLowerCase().includes(normalized) ||
-              item.title.toLowerCase().includes(normalized)
-            );
-          });
-          setDsrItems(localFiltered);
-          setTotalItemsCount(localFiltered.length);
-          setTotalPages(1);
-        }
-      } finally {
-        setIsSearching(false);
+        if (err.name === 'AbortError') return;
+        setSearchError(ui.errorMessage);
       }
-    }, 300);
+
+      const q = searchQuery.trim().toLowerCase();
+      const filtered = FALLBACK_DSR_ITEMS.filter((item) => {
+        const catOk = selectedCategory === 'ALL' || item.category === selectedCategory;
+        if (!catOk) return false;
+        if (!q) return true;
+        return (
+          item.itemNo?.toLowerCase().includes(q) ||
+          item.title?.toLowerCase().includes(q) ||
+          item.desc?.toLowerCase().includes(q)
+        );
+      });
+      setDsrItems(filtered);
+      setTotalPages(1);
+      setIsSearching(false);
+    }, 250);
 
     return () => {
-      clearTimeout(timeoutId);
       controller.abort();
+      clearTimeout(timer);
     };
-  }, [searchQuery, selectedCategory, currentPage]);
+  }, [searchQuery, selectedCategory, currentPage, ui.errorMessage]);
 
-  // Reset page when filter or search changes
-  const handleSearchChange = (val) => {
-    setSearchQuery(val);
-    setCurrentPage(1);
-  };
-
-  const handleCategorySelect = (cat) => {
-    setSelectedCategory(cat);
-    setCurrentPage(1);
-  };
-
-  // Dynamic categories from loaded items (including newly uploaded items)
-  const categories = useMemo(() => {
-    const set = new Set(DSR_CATEGORIES);
-    dsrItems.forEach((item) => {
-      if (item.category && typeof item.category === 'string') {
-        set.add(item.category.trim());
-      }
-    });
-    return Array.from(set);
-  }, [dsrItems]);
-
-  // Items currently in view
-  const filteredItems = dsrItems;
-
-  // Handle local quantity change on an item card
-  const handleQtyChange = (itemNo, val) => {
-    const num = parseFloat(val);
-    setItemQuantities((prev) => ({
-      ...prev,
-      [itemNo]: isNaN(num) || num < 0 ? 0 : num,
+  const categoryPills = useMemo(() => {
+    if (categorySettings.length > 0) {
+      return categorySettings.map((c) => ({ key: c.key, label: c.label || c.key, description: c.description || '' }));
+    }
+    return FALLBACK_CATEGORIES.filter((c) => c !== 'All Categories').map((c) => ({
+      key: c,
+      label: c,
+      description: '',
     }));
-  };
+  }, [categorySettings]);
 
-  // Add item to basket
-  const handleAddToBasket = (item) => {
-    const qty = itemQuantities[item.itemNo] || 100;
-    setBasket((prev) => {
-      const existing = prev.find((b) => b.itemNo === item.itemNo);
-      if (existing) {
-        return prev.map((b) =>
-          b.itemNo === item.itemNo ? { ...b, qty: b.qty + qty } : b
-        );
-      }
-      return [...prev, { ...item, qty }];
-    });
-  };
+  const activeCategoryMeta = useMemo(
+    () => categoryPills.find((c) => c.key === selectedCategory) || null,
+    [categoryPills, selectedCategory]
+  );
 
-  // Remove from basket
-  const handleRemoveFromBasket = (itemNo) => {
-    setBasket((prev) => prev.filter((b) => b.itemNo !== itemNo));
-  };
+  // Plinth Area Calculator Helpers & Formula Preservation
+  const fallbackBuilding = useMemo(
+    () =>
+      FALLBACK_PAR_BUILDING_TYPES.find((b) => b.id === selectedBuildingId) ||
+      FALLBACK_PAR_BUILDING_TYPES[0],
+    [selectedBuildingId]
+  );
 
-  // Update quantity in basket
-  const handleBasketQtyUpdate = (itemNo, newQty) => {
-    const val = parseFloat(newQty);
-    if (isNaN(val) || val <= 0) {
-      handleRemoveFromBasket(itemNo);
-      return;
-    }
-    setBasket((prev) =>
-      prev.map((b) => (b.itemNo === itemNo ? { ...b, qty: val } : b))
-    );
-  };
+  const fallbackLocation = useMemo(
+    () =>
+      FALLBACK_PAR_LOCATIONS.find((l) => l.id === selectedLocationId) ||
+      FALLBACK_PAR_LOCATIONS[0],
+    [selectedLocationId]
+  );
 
-  // Clear basket
-  const handleClearBasket = () => {
-    setBasket([]);
-  };
+  const totalRawArea = useMemo(
+    () => floors.reduce((sum, f) => sum + (parseFloat(f.area) || 0), 0),
+    [floors]
+  );
 
-  // Pre-load common templates
-  const loadTemplate = (templateName) => {
-    if (templateName === 'painting') {
-      const putty = dsrItems.find((i) => i.itemNo === '13.80.1') || INITIAL_DSR_ITEMS.find((i) => i.itemNo === '13.80.1');
-      const primer = dsrItems.find((i) => i.itemNo === '13.41.1') || INITIAL_DSR_ITEMS.find((i) => i.itemNo === '13.41.1');
-      const interior = dsrItems.find((i) => i.itemNo === '13.43.1') || INITIAL_DSR_ITEMS.find((i) => i.itemNo === '13.43.1');
-      const exterior = dsrItems.find((i) => i.itemNo === '13.90.1') || INITIAL_DSR_ITEMS.find((i) => i.itemNo === '13.90.1');
-
-      const itemsToAdd = [
-        putty ? { ...putty, qty: 350 } : null,
-        primer ? { ...primer, qty: 350 } : null,
-        interior ? { ...interior, qty: 350 } : null,
-        exterior ? { ...exterior, qty: 150 } : null,
-      ].filter(Boolean);
-
-      setBasket(itemsToAdd);
-      setSearchQuery('painting');
-    } else if (templateName === 'slab') {
-      const concrete = dsrItems.find((i) => i.itemNo === '4.1.3') || INITIAL_DSR_ITEMS.find((i) => i.itemNo === '4.1.3');
-      const steel = dsrItems.find((i) => i.itemNo === '5.22.6') || INITIAL_DSR_ITEMS.find((i) => i.itemNo === '5.22.6');
-      const shuttering = dsrItems.find((i) => i.itemNo === '5.9.1') || INITIAL_DSR_ITEMS.find((i) => i.itemNo === '5.9.1');
-
-      const itemsToAdd = [
-        concrete ? { ...concrete, qty: 12 } : null,
-        steel ? { ...steel, qty: 1100 } : null,
-        shuttering ? { ...shuttering, qty: 95 } : null,
-      ].filter(Boolean);
-
-      setBasket(itemsToAdd);
-      setSearchQuery('concrete');
-    }
-  };
-
-  // Calculations for DSR (rates are already loaded turnkey rates with approved margin)
-  const grandTotal = useMemo(() => {
-    return basket.reduce((acc, item) => {
-      const activeRate =
-        unitMode === 'imperial' && item.rateSqft ? item.rateSqft : (item.rate || 0);
-      return acc + activeRate * item.qty;
-    }, 0);
-  }, [basket, unitMode]);
-
-  // Export DSR CSV
-  const handleExportCSV = () => {
-    if (basket.length === 0) return;
-    const headers = ['Item Code', 'Category', 'Description', 'Unit', 'Indicative Turnkey Rate (INR)', 'Quantity', 'Subtotal (INR)'];
-    const rows = basket.map((item) => {
-      const rate = unitMode === 'imperial' && item.rateSqft ? item.rateSqft : item.rate;
-      const sub = rate * item.qty;
-      return [
-        `"${item.itemNo}"`,
-        `"${item.category || ''}"`,
-        `"${(item.title || '').replace(/"/g, '""')}"`,
-        `"${item.unit || ''}"`,
-        (rate || 0).toFixed(2),
-        item.qty,
-        sub.toFixed(2),
-      ].join(',');
-    });
-
-    const summaryRows = [
-      '',
-      `"Total Indicative Project Estimate",,,,,,${grandTotal.toFixed(2)}`,
-    ];
-
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows, ...summaryRows].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Neevevara_DSR_Estimate_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
-  const handleCopyEstimateLink = () => {
-    if (typeof window !== 'undefined') {
-      navigator.clipboard.writeText(window.location.href);
-      setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 2000);
-    }
-  };
-
-  // ── PLINTH AREA CALCULATOR STATE (PAR 2025) ──
-  const [selectedBuildingId, setSelectedBuildingId] = useState('residential_rcc');
-  const [selectedLocationId, setSelectedLocationId] = useState('bhubaneswar');
-  const [specQuality, setSpecQuality] = useState('standard'); // 'standard' | 'premium'
-  const [floors, setFloors] = useState([
-    { id: 1, name: 'Ground Floor', areaSqft: 1200 },
-    { id: 2, name: 'First Floor', areaSqft: 1000 },
-    { id: 3, name: 'Second Floor', areaSqft: 900 },
-  ]);
-
-  const activeBuilding = useMemo(() => {
-    return PAR_BUILDING_TYPES.find((b) => b.id === selectedBuildingId) || PAR_BUILDING_TYPES[0];
-  }, [selectedBuildingId]);
-
-  const activeLocation = useMemo(() => {
-    return PAR_LOCATIONS.find((l) => l.id === selectedLocationId) || PAR_LOCATIONS[0];
-  }, [selectedLocationId]);
-
-  // Plinth calculation helpers
-  const totalPlinthAreaSqft = useMemo(() => {
-    return floors.reduce((sum, f) => sum + (parseFloat(f.areaSqft) || 0), 0);
-  }, [floors]);
-
-  const totalPlinthAreaSqm = totalPlinthAreaSqft / 10.7639;
-
-  // Rate adjustments based on Cost Index & Spec
-  const locationMultiplier = (activeLocation.costIndex || 100) / 100;
+  const totalPlinthAreaSqft = areaUnit === 'sqm' ? totalRawArea * 10.7639 : totalRawArea;
+  const totalPlinthAreaSqm = areaUnit === 'sqm' ? totalRawArea : totalRawArea / 10.7639;
   const specMultiplier = specQuality === 'premium' ? 1.15 : 1.0;
 
-  const adjustedRateMinSqft = Math.round(activeBuilding.baseRateSqft * locationMultiplier * specMultiplier);
-  const adjustedRateMaxSqft = Math.round(activeBuilding.rateRangeMax * locationMultiplier * specMultiplier);
+  const plinthEstimate = useMemo(() => {
+    if (totalRawArea <= 0) {
+      return { min: 0, max: 0, rateLabel: '', sqft: 0, sqm: 0 };
+    }
 
-  const plinthEstimatedCostMin = Math.round(totalPlinthAreaSqft * adjustedRateMinSqft);
-  const plinthEstimatedCostMax = Math.round(totalPlinthAreaSqft * adjustedRateMaxSqft);
+    if (usingLivePar && parServerResult) {
+      const baseCost = parServerResult.totalEstimatedCost || 0;
+      return {
+        min: Math.round(baseCost * specMultiplier),
+        max: Math.round(baseCost * specMultiplier),
+        rateLabel:
+          areaUnit === 'sqm'
+            ? `${formatINR((parServerResult.rateSummary?.perSqm || 0) * specMultiplier)} / Sq. M.`
+            : `${formatINR((parServerResult.rateSummary?.perSqft || 0) * specMultiplier)} / Sq. Ft.`,
+        sqft: parServerResult.totalPlinthArea?.sqft || 0,
+        sqm: parServerResult.totalPlinthArea?.sqm || 0,
+      };
+    }
 
-  // Construction timeline estimation
-  const estimatedDurationMonths = useMemo(() => {
-    const floorCount = floors.filter((f) => (parseFloat(f.areaSqft) || 0) > 0).length;
-    const base = activeBuilding.baseDurationMonths;
-    const floorAdd = Math.max(0, floorCount - 1) * activeBuilding.durationPerFloorMonths;
-    return Math.round(base + floorAdd);
-  }, [floors, activeBuilding]);
+    const locationMultiplier = (fallbackLocation.costIndex || 100) / 100;
+    const rateMinSqft = Math.round(fallbackBuilding.baseRateSqft * locationMultiplier * specMultiplier);
+    const rateMaxSqft = Math.round(fallbackBuilding.rateRangeMax * locationMultiplier * specMultiplier);
+
+    return {
+      min: Math.round(totalPlinthAreaSqft * rateMinSqft),
+      max: Math.round(totalPlinthAreaSqft * rateMaxSqft),
+      rateLabel: `${formatINR(rateMinSqft)} – ${formatINR(rateMaxSqft)} / Sq. Ft.`,
+      sqft: Math.round(totalPlinthAreaSqft * 100) / 100,
+      sqm: Math.round(totalPlinthAreaSqm * 100) / 100,
+    };
+  }, [
+    totalRawArea,
+    usingLivePar,
+    parServerResult,
+    specMultiplier,
+    areaUnit,
+    fallbackBuilding,
+    fallbackLocation,
+    totalPlinthAreaSqft,
+    totalPlinthAreaSqm,
+  ]);
 
   const handleFloorAreaChange = (id, newArea) => {
     const val = parseFloat(newArea);
     setFloors((prev) =>
-      prev.map((f) => (f.id === id ? { ...f, areaSqft: isNaN(val) || val < 0 ? 0 : val } : f))
+      prev.map((f) => (f.id === id ? { ...f, area: Number.isNaN(val) || val < 0 ? 0 : val } : f))
     );
   };
 
   const handleAddFloor = () => {
     const nextNum = floors.length + 1;
-    const suffix = nextNum === 4 ? 'Third Floor' : nextNum === 5 ? 'Fourth Floor' : `Floor ${nextNum}`;
-    setFloors((prev) => [...prev, { id: Date.now(), name: suffix, areaSqft: 800 }]);
+    const name = nextNum === 4 ? 'Third Floor' : nextNum === 5 ? 'Fourth Floor' : `Floor ${nextNum}`;
+    setFloors((prev) => [...prev, { id: Date.now(), name, area: areaUnit === 'sqm' ? 80 : 800 }]);
   };
 
   const handleRemoveFloor = (id) => {
@@ -383,857 +417,1004 @@ export default function Estimate() {
     setFloors((prev) => prev.filter((f) => f.id !== id));
   };
 
-  // Export Plinth Area CSV
-  const handleExportPlinthCSV = () => {
-    const headers = ['Floor Level', 'Plinth Area (sq ft)', 'Plinth Area (sq m)', 'Min Indicative Cost (INR)', 'Max Indicative Cost (INR)'];
-    const rows = floors.map((f) => {
-      const area = parseFloat(f.areaSqft) || 0;
-      const sqm = (area / 10.7639).toFixed(2);
-      const minCost = Math.round(area * adjustedRateMinSqft);
-      const maxCost = Math.round(area * adjustedRateMaxSqft);
-      return [`"${f.name}"`, area, sqm, minCost, maxCost].join(',');
+  const handleAreaUnitChange = (nextUnit) => {
+    if (nextUnit === areaUnit) return;
+    setFloors((prev) =>
+      prev.map((f) => {
+        const val = parseFloat(f.area) || 0;
+        const converted = nextUnit === 'sqm' ? Math.round((val / 10.7639) * 10) / 10 : Math.round(val * 10.7639);
+        return { ...f, area: converted };
+      })
+    );
+    setAreaUnit(nextUnit);
+  };
+
+  // DSR Item Rate Helpers
+  const getItemRateBounds = (item) => {
+    const useSqft = unitMode === 'imperial' && (item.rateSqft || item.rateSqftRange?.max);
+    if (useSqft) {
+      const min = item.rateSqftRange?.min || item.rateSqft || 0;
+      const max = item.rateSqftRange?.max || item.rateSqft || min;
+      return { min, max, unitLabel: getActiveUnitLabel(item.unit, true, item.rateSqft || min) };
+    }
+    const min = item.rateRange?.min || item.rate || 0;
+    const max = item.rateRange?.max || item.rate || min;
+    return { min, max, unitLabel: item.unitLabel || item.unit || '' };
+  };
+
+  const handleAddToBasket = (item) => {
+    const qty = Math.max(0.01, parseFloat(itemQuantities[item.itemNo] || '1') || 1);
+    setBasket((prev) => {
+      const exists = prev.find((b) => b.itemNo === item.itemNo);
+      if (exists) {
+        return prev.map((b) => (b.itemNo === item.itemNo ? { ...b, qty } : b));
+      }
+      return [...prev, { ...item, qty }];
     });
+  };
 
-    const summaryRows = [
-      '',
-      `"Total Plinth Area",${totalPlinthAreaSqft.toFixed(2)},${totalPlinthAreaSqm.toFixed(2)},,`,
-      `"Building Type","${activeBuilding.name}",,,,`,
-      `"Location","${activeLocation.name} (Index ${activeLocation.costIndex})",,,,`,
-      `"Specification Quality","${specQuality === 'premium' ? 'Premium Finishes (+15%)' : 'CPWD Standard'}",,,,`,
-      `"Indicative Rate Range","₹${adjustedRateMinSqft} - ₹${adjustedRateMaxSqft} per sq ft",,,,`,
-      `"Estimated Project Cost Range",,"","₹${plinthEstimatedCostMin.toLocaleString('en-IN')}","₹${plinthEstimatedCostMax.toLocaleString('en-IN')}"`,
-      `"Indicative Construction Duration","Duration not available (Pending engineering sign-off)",,,,`,
-    ];
+  const handleUpdateBasketQty = (itemNo, deltaOrVal, isDirect = false) => {
+    setBasket((prev) =>
+      prev
+        .map((b) => {
+          if (b.itemNo !== itemNo) return b;
+          const nextQty = isDirect ? parseFloat(deltaOrVal) || 0 : b.qty + deltaOrVal;
+          return { ...b, qty: Math.round(nextQty * 100) / 100 };
+        })
+        .filter((b) => b.qty > 0)
+    );
+  };
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows, ...summaryRows].join('\n');
-    const encodedUri = encodeURI(csvContent);
+  const handleRemoveFromBasket = (itemNo) => {
+    setBasket((prev) => prev.filter((b) => b.itemNo !== itemNo));
+  };
+
+  const handleApplyTemplate = (tpl) => {
+    const mapped = (tpl.items || [])
+      .map((entry) => {
+        const match =
+          dsrItems.find((d) => d.itemNo === entry.itemNo) ||
+          FALLBACK_DSR_ITEMS.find((d) => d.itemNo === entry.itemNo);
+        if (!match) return null;
+        return { ...match, qty: Number(entry.quantity) || 1 };
+      })
+      .filter(Boolean);
+
+    if (mapped.length > 0) {
+      setBasket(mapped);
+    }
+  };
+
+  const basketTotals = useMemo(() => {
+    return basket.reduce(
+      (acc, item) => {
+        const { min, max } = getItemRateBounds(item);
+        return {
+          min: acc.min + min * item.qty,
+          max: acc.max + max * item.qty,
+        };
+      },
+      { min: 0, max: 0 }
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [basket, unitMode]);
+
+  const handleExportDSRCSV = () => {
+    if (basket.length === 0) return;
+    const headers = ['Item Code', 'Category', 'Work Item', 'Unit', 'Rate (INR)', 'Quantity', 'Estimated Amount (INR)'];
+    const rows = basket.map((item) => {
+      const { max, unitLabel } = getItemRateBounds(item);
+      const sub = max * item.qty;
+      return [
+        `"${item.itemNo}"`,
+        `"${item.category || ''}"`,
+        `"${(item.title || '').replace(/"/g, '""')}"`,
+        `"${unitLabel}"`,
+        max.toFixed(2),
+        item.qty,
+        sub.toFixed(2),
+      ].join(',');
+    });
+    rows.push('', `"Estimated Total",,,,,,${basketTotals.max.toFixed(2)}`);
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', encodeURI(csvContent));
+    link.setAttribute('download', `Neevevara_Cost_Estimate_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleExportPlinthCSV = () => {
+    const headers = ['Floor', 'Area (Sq. Ft.)', 'Area (Sq. M.)'];
+    const rows = floors.map((f) => {
+      const raw = parseFloat(f.area) || 0;
+      const sqft = areaUnit === 'sqm' ? raw * 10.7639 : raw;
+      const sqm = areaUnit === 'sqm' ? raw : raw / 10.7639;
+      return [`"${f.name}"`, sqft.toFixed(1), sqm.toFixed(1)].join(',');
+    });
+    rows.push('', `"Total Plinth Area",${plinthEstimate.sqft},${plinthEstimate.sqm}`);
+    rows.push(`"Estimated Cost Range",${plinthEstimate.min},${plinthEstimate.max}`);
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
+    const link = document.createElement('a');
+    link.setAttribute('href', encodeURI(csvContent));
     link.setAttribute('download', `Neevevara_Plinth_Area_Estimate_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
 
+  const handleCopyShareLink = () => {
+    if (typeof window !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(window.location.href);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    }
+  };
+
+  const handleOpenQuoteRequest = () => {
+    if (activeTab === 'plinth') {
+      const buildingName = usingLivePar
+        ? parMeta.availableRates.find((r) => r._id === selectedBuildingId)?.title || 'Building'
+        : fallbackBuilding.name;
+      const locName = usingLivePar
+        ? parMeta.availableLocations.find((l) => l._id === selectedLocationId)?.locationName || ''
+        : fallbackLocation.name;
+      const params = new URLSearchParams({
+        service: 'dsr-estimate',
+        items: `${buildingName} (${plinthEstimate.sqft} Sq.Ft.${locName ? `, ${locName}` : ''}, ${specQuality} finish)`,
+        total: String(Math.round(plinthEstimate.min)),
+      });
+      navigate(`/enquiry?${params.toString()}`);
+      return;
+    }
+
+    if (rateMeta.isEstimatorActive && basket.every((b) => b._id)) {
+      setQuoteError('');
+      setQuoteSuccess('');
+      setQuoteModalOpen(true);
+    } else {
+      const summaryItems = basket.map((b) => `${b.title} (${b.qty} ${b.unit})`).join(', ');
+      const params = new URLSearchParams({
+        service: 'dsr-estimate',
+        items: summaryItems || 'Item-Wise Cost Estimate',
+        total: String(Math.round(basketTotals.max || basketTotals.min || 0)),
+      });
+      navigate(`/enquiry?${params.toString()}`);
+    }
+  };
+
+  const handleQuotationSubmit = async (e) => {
+    e.preventDefault();
+    setQuoteError('');
+    if (!quoteForm.name.trim() || !quoteForm.email.trim() || !quoteForm.phone.trim()) {
+      setQuoteError('Please fill in your name, email address, and phone number.');
+      return;
+    }
+    setQuoteSubmitting(true);
+    try {
+      await api.post('/dsr/quotation', {
+        name: quoteForm.name.trim(),
+        email: quoteForm.email.trim().toLowerCase(),
+        phone: quoteForm.phone.trim(),
+        pinCode: quoteForm.location.trim() || undefined,
+        projectScope: quoteForm.notes.trim() || 'Cost Calculator Estimate Request',
+        lines: basket.map((b) => ({ itemId: b._id, quantity: b.qty })),
+      });
+      setQuoteSuccess(ui.quotationSuccessMessage);
+    } catch (err) {
+      setQuoteError(err.response?.data?.error || 'Unable to submit quote request. Please try again.');
+    } finally {
+      setQuoteSubmitting(false);
+    }
+  };
+
   return (
-    <div className="w-full bg-[#FAF9F6] min-h-screen text-[#171717] pb-16">
+    <div className="w-full bg-[#FAF9F6] text-[#111822] min-h-screen pb-24 lg:pb-16">
       <Helmet>
-        <title>DSR Rate & Plinth Area Cost Calculator | Neevevara Private Limited</title>
-        <meta
-          name="description"
-          content="Calculate construction costs with official CPWD Delhi Schedule of Rates (DSR) and Plinth Area Rates (PAR 2025). Transparent engineering estimation for residential and commercial projects in Odisha."
-        />
+        <title>{ui.pageHeading} | Neevevara Private Limited</title>
+        <meta name="description" content={ui.pageDescription} />
       </Helmet>
 
-      {/* ── Hero Banner ── */}
-      <section className="pt-8 pb-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-b border-[#E3E2DA]">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div>
-            <h1 className="font-display text-2xl sm:text-4xl font-extrabold text-[#111822] tracking-tight">
-              Construction Cost Calculator
-            </h1>
-            <p className="text-sm sm:text-base text-[#4B5563] mt-2 max-w-2xl leading-relaxed">
-              Estimate your project cost either by entering your floor area in <strong>Sq.Ft</strong> or by selecting individual work items from standard <strong>CPWD DSR</strong> rates.
-            </p>
-          </div>
+      {/* Compact Header */}
+      <section className="bg-white border-b border-[#E2E8F0] py-8 sm:py-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div className="max-w-2xl">
+              <h1 className="font-display text-2xl sm:text-4xl font-bold text-[#0A2540] tracking-tight">
+                {ui.pageHeading}
+              </h1>
+              <p className="text-sm sm:text-base text-[#475569] mt-2">
+                {ui.pageDescription}
+              </p>
+            </div>
 
-          {/* Calculator Mode Switcher Tabs */}
-          <div className="w-full lg:w-auto shrink-0 grid grid-cols-1 min-[420px]:grid-cols-2 lg:flex items-stretch lg:items-center gap-1 p-1 bg-[#EDEBE4] rounded-2xl border border-[#DDDAD1] shadow-2xs">
-            <button
-              type="button"
-              onClick={() => setActiveTab('dsr')}
-              className={`px-3 sm:px-4 py-2.5 rounded-xl text-xs font-bold font-display uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                activeTab === 'dsr'
-                  ? 'bg-white text-[#07558F] shadow-sm'
-                  : 'text-gray-600 hover:text-black'
-              }`}
+            {/* Two Clear Mode Tabs: DSR Rate Calculator & Plinth Area Calculator */}
+            <div
+              className="inline-flex bg-[#F1F5F9] p-1 rounded-lg border border-[#E2E8F0] self-start"
+              role="tablist"
             >
-              <FiLayers className="w-3.5 h-3.5 text-[#07558F] shrink-0" />
-              <span>Item-Wise Rates (DSR)</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('plinth')}
-              className={`px-3 sm:px-4 py-2.5 rounded-xl text-xs font-bold font-display uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                activeTab === 'plinth'
-                  ? 'bg-[#07558F] text-white shadow-sm'
-                  : 'text-gray-600 hover:text-black'
-              }`}
-            >
-              <FiHome className="w-3.5 h-3.5 shrink-0" />
-              <span>Area Calculator (Sq.Ft)</span>
-            </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'dsr'}
+                onClick={() => setActiveTab('dsr')}
+                className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-md transition-colors ${
+                  activeTab === 'dsr'
+                    ? 'bg-[#0A2540] text-white shadow-2xs'
+                    : 'text-[#475569] hover:text-[#0A2540]'
+                }`}
+              >
+                {ui.dsrTabLabel}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'plinth'}
+                onClick={() => setActiveTab('plinth')}
+                className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-md transition-colors ${
+                  activeTab === 'plinth'
+                    ? 'bg-[#0A2540] text-white shadow-2xs'
+                    : 'text-[#475569] hover:text-[#0A2540]'
+                }`}
+              >
+                {ui.areaTabLabel}
+              </button>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* ─────────────────────────────────────────────────────────────
-          TAB 1: DSR ITEM-WISE RATE CALCULATOR
-         ───────────────────────────────────────────────────────────── */}
-      {activeTab === 'dsr' && (
-        <section className="pt-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-          {/* Quick Presets Bar */}
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 bg-[#F4F1EA] p-3 rounded-2xl border border-[#DDDAD1]/80">
-            <span className="text-xs font-bold text-gray-700 flex items-center gap-1.5 font-display uppercase tracking-wider">
-              <span className="material-symbols-outlined text-[16px] text-[#07558F]">bolt</span>
-              <span>Quick Estimation Templates:</span>
-            </span>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => loadTemplate('painting')}
-                className="px-3 py-1.5 bg-white hover:bg-neutral-50 text-[#07558F] border border-[#07558F]/30 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[15px] text-[#07558F]">format_paint</span>
-                <span>2BHK Painting Template</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => loadTemplate('slab')}
-                className="px-3 py-1.5 bg-white hover:bg-neutral-50 text-[#07558F] border border-[#07558F]/30 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[15px] text-[#07558F]">foundation</span>
-                <span>RCC Slab Casting (1000 sq ft)</span>
-              </button>
-            </div>
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+        {configLoading ? (
+          <div className="py-12 flex items-center justify-center gap-2 text-sm text-[#64748B]">
+            <FiLoader className="animate-spin" size={18} />
+            <span>{ui.loadingMessage}</span>
           </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Left Column: Search & Item Feed (8 Cols) */}
-            <div className="lg:col-span-8 space-y-6">
-              {/* Search Bar + Controls Card */}
-              <div className="bg-white p-5 rounded-2xl border border-[#DDDAD1]/80 shadow-xs space-y-4">
-                <div className="relative">
-                  <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => handleSearchChange(e.target.value)}
-                    placeholder='Search by item keyword (e.g. "painting", "acrylic", "concrete", "steel", "brick", "putty") or code "13.43.1"...'
-                    className="w-full pl-12 pr-10 py-3.5 bg-[#FAF9F6] border border-[#D5D3C8] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#07558F] font-medium text-[#111822] placeholder:text-gray-400"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => handleSearchChange('')}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-sm p-1 cursor-pointer"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-
-                {/* Units & Quick Stats Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-3 text-xs pt-1 border-t border-gray-100">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-gray-500 font-medium">Display Units:</span>
-                    <div className="inline-flex rounded-lg border border-[#DDDAD1] p-0.5 bg-[#FAF9F6]">
-                      <button
-                        type="button"
-                        onClick={() => setUnitMode('metric')}
-                        className={`px-2.5 py-1 rounded-md font-mono text-[11px] font-bold transition-all cursor-pointer ${
-                          unitMode === 'metric'
-                            ? 'bg-[#07558F] text-white shadow-2xs'
-                            : 'text-gray-600 hover:text-black'
-                        }`}
-                      >
-                        Metric (m² / m³)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setUnitMode('imperial')}
-                        className={`px-2.5 py-1 rounded-md font-mono text-[11px] font-bold transition-all cursor-pointer ${
-                          unitMode === 'imperial'
-                            ? 'bg-[#07558F] text-white shadow-2xs'
-                            : 'text-gray-600 hover:text-black'
-                        }`}
-                      >
-                        Sq.Ft (Standard)
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="text-gray-500 font-mono text-[11px]">
-                    Showing <strong className="text-[#111822]">{filteredItems.length}</strong> of <strong className="text-[#111822]">{totalItemsCount}</strong> items
-                    {isSearching && <span className="ml-2 text-[#07558F] font-sans text-xs">Searching...</span>}
-                  </div>
-                </div>
-
-                {/* Category Pills Bar */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
-                  {categories.map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => handleCategorySelect(cat)}
-                      className={`px-3 py-1.5 rounded-full whitespace-nowrap font-medium transition-all cursor-pointer ${
-                        selectedCategory === cat
-                          ? 'bg-[#07558F] text-white font-bold shadow-2xs'
-                          : 'bg-[#FAF9F6] text-gray-600 hover:bg-[#EBE8DF] border border-[#DDDAD1]/60'
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Matching Items List */}
-              {filteredItems.length === 0 ? (
-                <div className="bg-white p-10 rounded-2xl border border-[#DDDAD1]/80 text-center space-y-3">
-                  <span className="material-symbols-outlined text-4xl text-gray-400">search_off</span>
-                  <h3 className="font-display text-base font-bold text-gray-800">
-                    No matching DSR schedule items found
-                  </h3>
-                  <p className="text-xs text-gray-500 max-w-md mx-auto">
-                    Try searching for terms like <span className="font-semibold text-[#07558F]">"painting"</span>, <span className="font-semibold text-[#07558F]">"putty"</span>, <span className="font-semibold text-[#07558F]">"concrete"</span>, or <span className="font-semibold text-[#07558F]">"steel"</span>.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchQuery('');
-                      setSelectedCategory('All Categories');
-                    }}
-                    className="px-4 py-2 bg-[#07558F] text-white rounded-lg text-xs font-semibold cursor-pointer"
-                  >
-                    Reset Search
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {filteredItems.map((item) => {
-                    const defaultVal = itemQuantities[item.itemNo] ?? 100;
-                    const activeRate =
-                      unitMode === 'imperial' && item.rateSqft ? item.rateSqft : item.rate;
-                    const activeUnit = getActiveUnitLabel(item.unit, unitMode === 'imperial', item.rateSqft);
-                    const activeRange =
-                      unitMode === 'imperial' && item.rateSqftRange
-                        ? item.rateSqftRange
-                        : item.rateRange;
-                    const hasRange =
-                      activeRange &&
-                      typeof activeRange.min === 'number' &&
-                      typeof activeRange.max === 'number' &&
-                      activeRange.min < activeRange.max;
-                    const itemCost = (activeRate || 0) * defaultVal;
-                    const isItemInBasket = basket.some((b) => b.itemNo === item.itemNo);
-
-                    return (
-                      <div
-                        key={item.itemNo}
-                        className="bg-white p-5 rounded-2xl border border-[#DDDAD1]/80 hover:border-[#07558F]/50 shadow-xs transition-all space-y-4 group"
-                      >
-                        {/* Top Header of Card */}
-                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                          <div className="space-y-1 max-w-xl">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono text-xs font-bold text-[#07558F] bg-[#07558F]/10 px-2.5 py-0.5 rounded border border-[#07558F]/20">
-                                Item {item.itemNo}
-                              </span>
-                              <span className="text-[11px] font-mono font-semibold uppercase text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                                {item.category}
-                              </span>
-                              <span className="text-[11px] text-gray-500 font-medium">
-                                • {item.subhead}
-                              </span>
-                            </div>
-                            <h3 className="font-display text-base font-bold text-[#111822] group-hover:text-[#07558F] transition-colors pt-1">
-                              {item.title}
-                            </h3>
-                            <p className="text-xs text-[#4B5563] leading-relaxed">
-                              {item.desc}
-                            </p>
-                            {item.typicalBrands && (
-                              <div className="text-[11px] text-gray-500 pt-1 flex items-center gap-1.5">
-                                <span className="material-symbols-outlined text-[14px] text-[#B9923B]">verified</span>
-                                <span><strong>Approved Standard:</strong> {item.typicalBrands}</span>
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Indicative Turnkey Rate Badge */}
-                          <div className="shrink-0 text-left sm:text-right bg-[#FAF9F6] p-3 rounded-xl border border-[#DDDAD1]/60">
-                            <span className="text-[10px] font-mono uppercase tracking-wider text-gray-500 block">
-                              Indicative Turnkey Rate
-                            </span>
-                            <div className="font-mono text-lg font-bold text-[#111822]">
-                              {hasRange ? (
-                                <>
-                                  ₹{activeRange.min.toFixed(2)} – ₹{activeRange.max.toFixed(2)}
-                                </>
-                              ) : (
-                                <>₹{(activeRate || 0).toFixed(2)}</>
-                              )}
-                              <span className="text-xs text-gray-500 font-normal"> /{activeUnit}</span>
-                            </div>
-                            {item.coverage && (
-                              <span className="text-[10px] text-gray-500 block mt-0.5">
-                                {item.coverage}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Interactive Calculator Input & Live Cost Row */}
-                        <div className="bg-[#FAF9F6] p-3 rounded-xl border border-[#DDDAD1]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-                          <div className="flex items-center justify-between sm:justify-start gap-2">
-                            <label className="text-xs font-semibold text-[#111822] shrink-0">
-                              Enter Quantity ({activeUnit}):
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              step="any"
-                              value={defaultVal}
-                              onChange={(e) => handleQtyChange(item.itemNo, e.target.value)}
-                              className="w-24 px-2.5 py-1.5 bg-white border border-[#D5D3C8] rounded-lg text-xs font-mono font-bold text-[#111822] focus:outline-none focus:ring-1 focus:ring-[#07558F]"
-                            />
-                          </div>
-
-                          <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4">
-                            <div className="text-left sm:text-right">
-                              <span className="text-[10px] font-mono text-gray-500 uppercase block">
-                                Estimated Cost
-                              </span>
-                              <span className="font-mono text-base font-extrabold text-[#07558F]">
-                                ₹{itemCost.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                              </span>
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => handleAddToBasket(item)}
-                              className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 shrink-0 cursor-pointer ${
-                                isItemInBasket
-                                  ? 'bg-emerald-600 text-white shadow-2xs hover:bg-emerald-700'
-                                  : 'bg-[#07558F] text-white hover:bg-[#054370] shadow-sm'
-                              }`}
-                            >
-                              {isItemInBasket ? (
-                                <>
-                                  <FiCheck className="w-3.5 h-3.5" />
-                                  <span>Added ({basket.find((b) => b.itemNo === item.itemNo)?.qty} {activeUnit})</span>
-                                </>
-                              ) : (
-                                <>
-                                  <FiPlus className="w-3.5 h-3.5" />
-                                  <span>Add to Estimate</span>
-                                </>
-                              )}
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Server-Side Pagination Controls */}
-              {totalPages > 1 && (
-                <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-xl border border-[#DDDAD1]/80 shadow-xs">
-                  <div className="text-xs text-gray-600 font-medium">
-                    Showing Page <strong className="text-[#111822]">{currentPage}</strong> of <strong className="text-[#111822]">{totalPages}</strong> ({totalItemsCount} total items in catalogue)
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={currentPage <= 1 || isSearching}
-                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                      className="px-3.5 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors shadow-2xs"
-                    >
-                      ← Previous
-                    </button>
-                    <button
-                      type="button"
-                      disabled={currentPage >= totalPages || isSearching}
-                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                      className="px-3.5 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors shadow-2xs"
-                    >
-                      Next →
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Right Column: Sticky Project BOQ Basket & Summary (4 Cols) */}
-            <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-28">
-              <div className="bg-white p-6 rounded-2xl border border-[#DDDAD1]/80 shadow-md space-y-5">
-                <div className="flex items-center justify-between pb-3 border-b border-[#DDDAD1]/50">
-                  <div className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[#07558F] text-[20px]">shopping_cart</span>
-                    <h2 className="font-display text-base font-bold text-[#111822]">
-                      Your Selected Items
-                    </h2>
-                  </div>
-                  <span className="font-mono text-xs font-bold bg-[#07558F]/10 text-[#07558F] px-2 py-0.5 rounded-full">
-                    {basket.length} {basket.length === 1 ? 'Item' : 'Items'}
-                  </span>
-                </div>
-
-                {basket.length === 0 ? (
-                  <div className="py-8 text-center space-y-2 text-gray-400">
-                    <FiFileText className="w-8 h-8 mx-auto text-gray-300" />
-                    <p className="text-xs">No items added yet.</p>
-                    <p className="text-[11px] text-gray-500">
-                      Enter a quantity on any item on the left and click <span className="text-[#07558F] font-semibold">Add to Estimate</span>.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
-                    {basket.map((item) => {
-                      const activeRate =
-                        unitMode === 'imperial' && item.rateSqft ? item.rateSqft : item.rate;
-                      const sub = (activeRate || 0) * item.qty;
-
-                      return (
-                        <div
-                          key={item.itemNo}
-                          className="p-2.5 rounded-xl bg-[#FAF9F6] border border-[#DDDAD1]/60 text-xs space-y-1.5"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <span className="font-mono text-[10px] font-bold text-[#07558F]">
-                                {item.itemNo}
-                              </span>
-                              <div className="font-semibold text-gray-800 line-clamp-1">
-                                {item.title}
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveFromBasket(item.itemNo)}
-                              className="text-gray-400 hover:text-red-600 transition-colors cursor-pointer"
-                              title="Remove item"
-                            >
-                              <FiTrash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-
-                          <div className="flex items-center justify-between text-[11px] text-gray-600 pt-1 border-t border-gray-200">
-                            <div className="flex items-center gap-1.5">
-                              <span>Qty:</span>
-                              <input
-                                type="number"
-                                min="1"
-                                value={item.qty}
-                                onChange={(e) => handleBasketQtyUpdate(item.itemNo, e.target.value)}
-                                className="w-16 px-1.5 py-0.5 bg-white border border-[#D5D3C8] rounded text-center font-mono font-bold"
-                              />
-                              <span>{getActiveUnitLabel(item.unit, unitMode === 'imperial', item.rateSqft)}</span>
-                            </div>
-                            <div className="font-mono font-bold text-gray-900">
-                              ₹{sub.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* Cost Summary Breakdown */}
-                <div className="space-y-2 pt-2 border-t border-gray-100 text-xs">
-                  <div className="flex justify-between text-gray-600">
-                    <span>Estimated Items Subtotal:</span>
-                    <span className="font-mono font-semibold text-gray-900">
-                      ₹{grandTotal.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                    </span>
-                  </div>
-                  <div className="pt-2 border-t border-gray-200 flex justify-between items-baseline">
-                    <span className="font-bold text-sm text-[#111822]">Total Indicative Estimate:</span>
-                    <span className="font-mono text-xl font-extrabold text-[#07558F]">
-                      ₹{grandTotal.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-gray-500 leading-relaxed pt-1">
-                    <strong>How it works:</strong> Total = Sum of (Quantity × DSR Rate per unit). Final pricing is confirmed after site inspection.
-                  </p>
-                </div>
-
-                {/* Action Buttons */}
-                <div className="space-y-2 pt-2">
-                  <Link
-                    to={`/enquiry?topic=${encodeURIComponent('Project / Quote Request')}&service=dsr-estimate&items=${encodeURIComponent(
-                      basket.map((b) => `${b.itemNo}:${b.qty}`).join(',')
-                    )}&total=${Math.round(grandTotal)}`}
-                    className="w-full py-3 bg-[#07558F] text-white rounded-xl text-xs font-bold uppercase tracking-wider text-center block hover:bg-[#054370] transition-colors shadow-sm"
-                  >
-                    Request a Quote &amp; Site Visit →
-                  </Link>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      disabled={basket.length === 0}
-                      onClick={handleExportCSV}
-                      className="py-2 px-3 bg-white border border-[#D5D3C8] hover:bg-neutral-50 rounded-xl text-xs font-semibold text-gray-700 flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
-                    >
-                      <FiDownload className="w-3.5 h-3.5 text-[#07558F]" />
-                      <span>Export CSV</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleCopyEstimateLink}
-                      className="py-2 px-3 bg-white border border-[#D5D3C8] hover:bg-neutral-50 rounded-xl text-xs font-semibold text-gray-700 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                    >
-                      <FiShare2 className="w-3.5 h-3.5 text-[#07558F]" />
-                      <span>{copiedLink ? 'Copied!' : 'Share'}</span>
-                    </button>
-                  </div>
-
-                  {basket.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleClearBasket}
-                      className="w-full text-center text-[11px] text-gray-400 hover:text-red-500 py-1 cursor-pointer transition-colors"
-                    >
-                      Clear calculation basket
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Statutory Compliance Note */}
-              <div className="bg-[#FAF9F6] p-4 rounded-xl border border-[#DDDAD1]/70 text-[11px] text-gray-600 space-y-1.5">
-                <div className="flex items-center gap-1.5 font-bold text-[#07558F]">
-                  <FiInfo className="w-3.5 h-3.5 shrink-0" />
-                  <span>Statutory Schedule Transparency</span>
-                </div>
-                <p className="leading-relaxed">
-                  Rates derived directly from CPWD Schedule of Rates. Actual tenders may vary slightly based on local quarry cartage and site accessibility in Odisha and Andaman &amp; Nicobar Islands.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* ─────────────────────────────────────────────────────────────
-          TAB 2: BUILDING / PLINTH AREA CALCULATOR (PAR 2025)
-         ───────────────────────────────────────────────────────────── */}
-      {activeTab === 'plinth' && (
-        <section className="pt-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            
-            {/* Left Column: Project Specifications & Floor Configuration (7 Cols) */}
-            <div className="lg:col-span-7 space-y-6">
-              
-              {/* Building Classification Card */}
-              <div className="bg-white p-6 rounded-2xl border border-[#DDDAD1]/80 shadow-xs space-y-4">
-                <div className="flex items-center gap-2 pb-2 border-b border-gray-100">
-                  <FiHome className="text-[#07558F] text-lg" />
-                  <h2 className="font-display text-base font-bold text-[#111822]">
-                    1. Select Building Type
+        ) : activeTab === 'plinth' ? (
+          /* ── MODE 2: PLINTH AREA CALCULATOR (PAR) ── */
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+            <div className="lg:col-span-7 bg-white border border-[#D8D8D2] rounded-xl p-5 sm:p-8 space-y-6 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-4">
+                <div>
+                  <h2 className="font-display text-xl font-bold text-[#0A2540]">
+                    {ui.areaSectionHeading}
                   </h2>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {PAR_BUILDING_TYPES.map((bt) => {
-                    const isSelected = selectedBuildingId === bt.id;
-                    return (
-                      <div
-                        key={bt.id}
-                        onClick={() => setSelectedBuildingId(bt.id)}
-                        className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
-                          isSelected
-                            ? 'border-[#07558F] bg-[#07558F]/5 ring-1 ring-[#07558F]'
-                            : 'border-[#DDDAD1]/80 hover:border-gray-400 bg-[#FAF9F6]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-display font-bold text-xs text-[#111822]">{bt.name}</span>
-                          {isSelected && <FiCheck className="text-[#07558F] shrink-0" />}
-                        </div>
-                        <p className="text-[11px] text-gray-500 mt-1 leading-snug">{bt.sub}</p>
-                        <div className="mt-2 text-[10px] font-mono text-[#07558F] font-semibold">
-                          CPWD PAR Base: ₹{bt.baseRateSqft} – ₹{bt.rateRangeMax} / sq.ft
-                        </div>
-                      </div>
-                    );
-                  })}
+
+                <div className="inline-flex bg-[#F1F5F9] p-1 rounded-lg border border-[#E2E8F0]">
+                  <button
+                    type="button"
+                    onClick={() => handleAreaUnitChange('sqft')}
+                    className={`px-3 py-1 text-xs font-semibold rounded-md ${
+                      areaUnit === 'sqft' ? 'bg-white text-[#0A2540] shadow-2xs' : 'text-[#64748B]'
+                    }`}
+                  >
+                    Sq. Ft.
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAreaUnitChange('sqm')}
+                    className={`px-3 py-1 text-xs font-semibold rounded-md ${
+                      areaUnit === 'sqm' ? 'bg-white text-[#0A2540] shadow-2xs' : 'text-[#64748B]'
+                    }`}
+                  >
+                    Sq. M.
+                  </button>
                 </div>
               </div>
 
-              {/* Location & Cost Index Card */}
-              <div className="bg-white p-4 sm:p-6 rounded-2xl border border-[#DDDAD1]/80 shadow-xs space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-100">
-                  <div className="flex items-center gap-2">
-                    <FiMapPin className="text-[#07558F] text-lg" />
-                    <h2 className="font-display text-base font-bold text-[#111822]">
-                      2. Choose City / Location
-                    </h2>
-                  </div>
-                  <span className="text-[11px] font-mono text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                    Index: {activeLocation.costIndex} ({activeLocation.costIndex === 100 ? 'Base' : `+${activeLocation.costIndex - 100}%`})
-                  </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                    {ui.projectTypeLabel}
+                  </label>
+                  <select
+                    value={selectedBuildingId}
+                    onChange={(e) => setSelectedBuildingId(e.target.value)}
+                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBD5E1] rounded-lg focus:outline-none focus:border-[#0A2540]"
+                  >
+                    {usingLivePar
+                      ? parMeta.availableRates.map((r) => (
+                          <option key={r._id} value={r._id}>
+                            {r.title}
+                          </option>
+                        ))
+                      : FALLBACK_PAR_BUILDING_TYPES.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                          </option>
+                        ))}
+                  </select>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                  {PAR_LOCATIONS.map((loc) => {
-                    const isSelected = selectedLocationId === loc.id;
-                    return (
-                      <button
-                        key={loc.id}
-                        type="button"
-                        onClick={() => setSelectedLocationId(loc.id)}
-                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                          isSelected
-                            ? 'border-[#07558F] bg-[#07558F]/5 ring-1 ring-[#07558F]'
-                            : 'border-[#DDDAD1]/80 hover:border-gray-400 bg-[#FAF9F6]'
-                        }`}
-                      >
-                        <div className="font-display font-bold text-xs text-[#111822] line-clamp-1">{loc.name}</div>
-                        <div className="text-[10px] font-mono text-gray-500 mt-0.5">Factor: {loc.costIndex}</div>
-                      </button>
-                    );
-                  })}
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#334155] mb-1.5">
+                    {ui.locationLabel}
+                  </label>
+                  <select
+                    value={selectedLocationId}
+                    onChange={(e) => setSelectedLocationId(e.target.value)}
+                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBD5E1] rounded-lg focus:outline-none focus:border-[#0A2540]"
+                  >
+                    {usingLivePar
+                      ? parMeta.availableLocations.map((loc) => (
+                          <option key={loc._id} value={loc._id}>
+                            {loc.locationName}, {loc.state}
+                          </option>
+                        ))
+                      : FALLBACK_PAR_LOCATIONS.map((loc) => (
+                          <option key={loc.id} value={loc.id}>
+                            {loc.name}
+                          </option>
+                        ))}
+                  </select>
                 </div>
               </div>
 
               {/* Floor-wise Plinth Area Inputs */}
-              <div className="bg-white p-4 sm:p-6 rounded-2xl border border-[#DDDAD1]/80 shadow-xs space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-100">
-                  <div className="flex items-center gap-2">
-                    <FiLayers className="text-[#07558F] text-lg shrink-0" />
-                    <h2 className="font-display text-base font-bold text-[#111822]">
-                      3. Enter Floor Area (in Sq.Ft)
-                    </h2>
-                  </div>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-[#334155]">
+                    {ui.areaLabel} ({areaUnit === 'sqm' ? 'Sq. M.' : 'Sq. Ft.'})
+                  </label>
                   <button
                     type="button"
                     onClick={handleAddFloor}
-                    className="text-xs font-bold text-[#07558F] hover:underline flex items-center gap-1 cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#07558F] hover:underline"
                   >
-                    <FiPlus /> Add Floor
+                    <FiPlus size={14} /> Add Floor
                   </button>
                 </div>
 
-                <div className="space-y-3">
-                  {floors.map((floor, idx) => (
+                <div className="space-y-2.5">
+                  {floors.map((floor) => (
                     <div
                       key={floor.id}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 p-3 bg-[#FAF9F6] rounded-xl border border-[#DDDAD1]/70"
+                      className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 p-3 bg-[#FAF9F6] border border-[#E2E8F0] rounded-lg"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="w-6 h-6 rounded-full bg-[#07558F]/10 text-[#07558F] font-mono text-xs font-bold flex items-center justify-center shrink-0">
-                          {idx + 1}
+                      <span className="text-sm font-medium text-[#0A2540]">{floor.name}</span>
+                      <div className="flex items-center gap-2 ml-auto">
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={floor.area}
+                          onChange={(e) => handleFloorAreaChange(floor.id, e.target.value)}
+                          placeholder={ui.areaPlaceholder}
+                          className="w-28 px-3 py-1.5 text-sm bg-white border border-[#CBD5E1] rounded-lg text-right focus:outline-none focus:border-[#0A2540]"
+                        />
+                        <span className="text-xs text-[#64748B] w-12">
+                          {areaUnit === 'sqm' ? 'Sq. M.' : 'Sq. Ft.'}
                         </span>
-                        <div className="min-w-0">
-                          <div className="font-display font-bold text-xs text-[#111822] truncate">{floor.name}</div>
-                          <span className="text-[10px] font-mono text-gray-500">
-                            {((parseFloat(floor.areaSqft) || 0) / 10.7639).toFixed(1)} m²
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-end gap-2 sm:gap-3">
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="number"
-                            min="0"
-                            step="10"
-                            value={floor.areaSqft}
-                            onChange={(e) => handleFloorAreaChange(floor.id, e.target.value)}
-                            className="w-24 sm:w-28 px-2.5 py-1.5 bg-white border border-[#D5D3C8] rounded-lg text-xs font-mono font-bold text-[#111822] text-right focus:outline-none focus:ring-1 focus:ring-[#07558F]"
-                          />
-                          <span className="text-xs text-gray-500 font-medium">sq.ft</span>
-                        </div>
                         {floors.length > 1 && (
                           <button
                             type="button"
                             onClick={() => handleRemoveFloor(floor.id)}
-                            className="text-gray-400 hover:text-red-500 p-1 cursor-pointer"
-                            title="Remove Floor"
+                            aria-label={`Remove ${floor.name}`}
+                            className="p-1 text-[#64748B] hover:text-red-600"
                           >
-                            <FiTrash2 className="w-3.5 h-3.5" />
+                            <FiTrash2 size={15} />
                           </button>
                         )}
                       </div>
                     </div>
                   ))}
                 </div>
-
-                <div className="flex items-center justify-between pt-2 border-t border-gray-100 text-xs">
-                  <span className="font-semibold text-gray-600">Total Built-Up Area:</span>
-                  <div className="font-mono text-right">
-                    <strong className="text-sm font-bold text-[#07558F]">{totalPlinthAreaSqft.toLocaleString('en-IN')} sq.ft</strong>
-                    <span className="text-[11px] text-gray-500 block">({totalPlinthAreaSqm.toFixed(1)} sq.m)</span>
-                  </div>
-                </div>
-                {totalPlinthAreaSqft <= 0 && (
-                  <p className="text-xs text-red-600 font-medium">
-                    Please enter a floor area greater than 0 sq.ft to calculate an estimate.
-                  </p>
-                )}
               </div>
 
-              {/* Finishing Quality Standard */}
-              <div className="bg-white p-4 sm:p-6 rounded-2xl border border-[#DDDAD1]/80 shadow-xs space-y-3">
-                <h3 className="font-display text-xs font-bold text-[#111822] uppercase tracking-wider">
-                  4. Choose Finish Quality
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              {/* Finish Quality */}
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-2">
+                  {ui.finishQualityLabel}
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
                     type="button"
                     onClick={() => setSpecQuality('standard')}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                    className={`p-3 rounded-lg border text-left text-xs transition-colors ${
                       specQuality === 'standard'
-                        ? 'border-[#07558F] bg-[#07558F]/5 ring-1 ring-[#07558F]'
-                        : 'border-[#DDDAD1]/80 hover:border-gray-400 bg-[#FAF9F6]'
+                        ? 'border-[#0A2540] bg-[#EFF6FF] text-[#0A2540] font-semibold'
+                        : 'border-[#CBD5E1] bg-white text-[#475569]'
                     }`}
                   >
-                    <div className="font-bold text-[#111822]">CPWD Standard Spec</div>
-                    <div className="text-[10px] text-gray-500 mt-0.5">Vitrified tiles, flush doors, acrylic distemper</div>
+                    Standard Specification
                   </button>
                   <button
                     type="button"
                     onClick={() => setSpecQuality('premium')}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                    className={`p-3 rounded-lg border text-left text-xs transition-colors ${
                       specQuality === 'premium'
-                        ? 'border-[#07558F] bg-[#07558F]/5 ring-1 ring-[#07558F]'
-                        : 'border-[#DDDAD1]/80 hover:border-gray-400 bg-[#FAF9F6]'
+                        ? 'border-[#0A2540] bg-[#EFF6FF] text-[#0A2540] font-semibold'
+                        : 'border-[#CBD5E1] bg-white text-[#475569]'
                     }`}
                   >
-                    <div className="font-bold text-[#111822]">Premium Architectural (+15%)</div>
-                    <div className="text-[10px] text-gray-500 mt-0.5">Granite/marble, teak frames, premium emulsion</div>
+                    Premium Finishes (+15%)
                   </button>
                 </div>
               </div>
-
             </div>
 
-            {/* Right Column: Indicative Cost & Duration Summary (5 Cols) */}
-            <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-28">
-              <div className="bg-white p-4 sm:p-6 rounded-2xl border border-[#DDDAD1]/80 shadow-md space-y-5">
-                <div className="flex items-center justify-between pb-3 border-b border-[#DDDAD1]/50">
-                  <div className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[#07558F] text-[22px]">domain</span>
-                    <h2 className="font-display text-base font-bold text-[#111822]">
-                      Plinth Area Cost Summary
-                    </h2>
-                  </div>
-                  <span className="font-mono text-[11px] font-bold bg-[#07558F]/10 text-[#07558F] px-2.5 py-0.5 rounded-full">
-                    PAR 2025
-                  </span>
-                </div>
+            {/* Plinth Area Estimate Summary Card */}
+            <div className="lg:col-span-5 bg-white border border-[#D8D8D2] rounded-xl p-6 sm:p-8 space-y-5 shadow-2xs lg:sticky lg:top-24">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+                {ui.estimatedCostLabel}
+              </div>
 
-                {/* Big Rate Per Sq.Ft Callout */}
-                <div className="p-4 bg-[#FAF9F6] rounded-xl border border-[#DDDAD1]/70 text-center space-y-1">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-gray-500">
-                    Estimated Rate per Sq.Ft
-                  </span>
-                  <div className="font-mono text-2xl font-extrabold text-[#07558F]">
-                    ₹{adjustedRateMinSqft.toLocaleString('en-IN')} – ₹{adjustedRateMaxSqft.toLocaleString('en-IN')}
-                    <span className="text-xs font-normal text-gray-500"> / sq.ft</span>
-                  </div>
-                  <div className="text-[11px] text-gray-600">
-                    {activeBuilding.name} • {activeLocation.name}
-                  </div>
-                  <div className="text-[11px] text-gray-500 pt-1">
-                    <strong>Formula:</strong> {totalPlinthAreaSqft.toLocaleString('en-IN')} sq.ft × ₹{adjustedRateMinSqft.toLocaleString('en-IN')}–₹{adjustedRateMaxSqft.toLocaleString('en-IN')}/sq.ft
-                  </div>
+              {parCalculating ? (
+                <div className="py-4 flex items-center gap-2 text-sm text-[#64748B]">
+                  <FiLoader className="animate-spin" size={16} />
+                  <span>Calculating...</span>
                 </div>
-
-                {/* Grand Total Estimated Cost Range */}
-                <div className="p-4 bg-emerald-50 rounded-xl border border-emerald-200/80 text-center space-y-1">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-800 font-semibold">
-                    Estimated Project Cost Range
-                  </span>
-                  <div className="font-mono text-xl sm:text-2xl font-extrabold text-emerald-900">
-                    ₹{(plinthEstimatedCostMin / 100000).toFixed(2)} Lakh – ₹{(plinthEstimatedCostMax / 100000).toFixed(2)} Lakh
-                  </div>
-                  <div className="text-[10px] font-mono text-emerald-700">
-                    ₹{plinthEstimatedCostMin.toLocaleString('en-IN')} to ₹{plinthEstimatedCostMax.toLocaleString('en-IN')}
-                  </div>
-                </div>
-
-                {/* Floor-wise Breakdown Table */}
+              ) : plinthEstimate.min > 0 ? (
                 <div className="space-y-2">
-                  <span className="text-[11px] font-mono uppercase font-bold text-gray-500 block">
-                    Floor-Wise Breakdown:
-                  </span>
-                  <div className="border border-gray-100 rounded-xl overflow-x-auto text-xs">
-                    <table className="w-full text-left">
-                      <thead className="bg-[#FAF9F6] border-b border-gray-100 text-[10px] uppercase font-mono text-gray-500">
-                        <tr>
-                          <th className="p-2.5">Level</th>
-                          <th className="p-2.5 text-right">Area</th>
-                          <th className="p-2.5 text-right">Cost (Min – Max)</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-100">
-                        {floors.map((f) => {
-                          const area = parseFloat(f.areaSqft) || 0;
-                          const fMin = Math.round(area * adjustedRateMinSqft);
-                          const fMax = Math.round(area * adjustedRateMaxSqft);
-                          return (
-                            <tr key={f.id} className="text-gray-700 font-mono">
-                              <td className="p-2.5 font-sans font-semibold text-gray-800">{f.name}</td>
-                              <td className="p-2.5 text-right">{area} sq ft</td>
-                              <td className="p-2.5 text-right text-[#07558F] font-bold">
-                                ₹{(fMin / 100000).toFixed(1)}L – ₹{(fMax / 100000).toFixed(1)}L
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                  <div className="font-display text-3xl sm:text-4xl font-bold text-[#0A2540]">
+                    {plinthEstimate.max > plinthEstimate.min
+                      ? `${formatINR(plinthEstimate.min)} – ${formatINR(plinthEstimate.max)}`
+                      : formatINR(plinthEstimate.min)}
                   </div>
-                </div>
-
-                {/* Indicative Duration Card */}
-                <div className="p-3.5 bg-[#FAF9F6] rounded-xl border border-[#DDDAD1]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2">
-                    <FiCalendar className="text-[#07558F] text-base shrink-0" />
+                  <div className="text-xs text-[#64748B] space-y-0.5">
                     <div>
-                      <div className="font-semibold text-gray-800">Estimated Duration</div>
-                      <div className="text-[10px] text-gray-500">Structural &amp; turnkey handover</div>
+                      Total Plinth Area: {plinthEstimate.sqft.toLocaleString('en-IN')} Sq. Ft. ({plinthEstimate.sqm.toLocaleString('en-IN')} Sq. M.)
                     </div>
-                  </div>
-                  <div className="font-mono font-bold text-[#07558F] text-sm">
-                    <span className="inline-block text-[11px] font-mono text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">Duration not available (Pending engineering sign-off)</span>
+                    {plinthEstimate.rateLabel && <div>Effective Rate: {plinthEstimate.rateLabel}</div>}
                   </div>
                 </div>
+              ) : (
+                <p className="text-sm text-[#64748B]">Enter floor areas above to calculate an estimate.</p>
+              )}
 
-                {/* Actions */}
-                <div className="space-y-2 pt-2">
-                  <Link
-                    to={`/book-inspection?type=plinth-estimate&building=${selectedBuildingId}&area=${totalPlinthAreaSqft}&est=${Math.round(plinthEstimatedCostMin)}`}
-                    className="w-full py-3 bg-[#07558F] text-white rounded-xl text-xs font-bold uppercase tracking-wider text-center block hover:bg-[#054370] transition-colors shadow-sm"
-                  >
-                    Book Site Inspection &amp; Soil Check →
-                  </Link>
+              <p className="text-xs text-[#64748B] leading-relaxed border-t border-[#E2E8F0] pt-4">
+                {ui.areaDisclaimerText}
+              </p>
 
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={handleOpenQuoteRequest}
+                  className="w-full py-3 bg-[#0A2540] hover:bg-[#073660] text-white text-sm font-semibold rounded-lg transition-colors"
+                >
+                  {ui.requestQuoteLabel}
+                </button>
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={handleExportPlinthCSV}
-                    className="w-full py-2.5 px-3 bg-white border border-[#D5D3C8] hover:bg-neutral-50 rounded-xl text-xs font-semibold text-gray-700 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                    className="py-2 bg-white border border-[#CBD5E1] hover:border-[#0A2540] text-xs font-medium text-[#334155] rounded-lg inline-flex items-center justify-center gap-1.5"
                   >
-                    <FiDownload className="w-3.5 h-3.5 text-[#07558F]" />
-                    <span>Download Plinth Summary (CSV)</span>
+                    <FiDownload size={13} /> Export CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCopyShareLink}
+                    className="py-2 bg-white border border-[#CBD5E1] hover:border-[#0A2540] text-xs font-medium text-[#334155] rounded-lg inline-flex items-center justify-center gap-1.5"
+                  >
+                    <FiShare2 size={13} /> {copiedLink ? 'Copied!' : 'Share'}
                   </button>
                 </div>
-
               </div>
-
-              {/* Statutory Footnote */}
-              <div className="bg-[#FAF9F6] p-4 rounded-xl border border-[#DDDAD1]/70 text-[11px] text-gray-600 space-y-1.5">
-                <div className="flex items-center gap-1.5 font-bold text-[#07558F]">
-                  <FiInfo className="w-3.5 h-3.5 shrink-0" />
-                  <span>CPWD PAR 2025 Standards Basis</span>
+            </div>
+          </div>
+        ) : (
+          /* ── MODE 1: DSR RATE CALCULATOR ── */
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+            {/* Left: Search, Filters & Work Items */}
+            <div className="lg:col-span-8 space-y-5">
+              {/* Compact Quick Templates (only if Admin has active templates) */}
+              {quickTemplates.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold text-[#64748B] mr-1">
+                    {ui.quickTemplatesHeading}:
+                  </span>
+                  {quickTemplates.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => handleApplyTemplate(tpl)}
+                      className="px-3 py-1.5 bg-white border border-[#CBD5E1] hover:border-[#0A2540] text-xs font-medium text-[#0A2540] rounded-lg transition-colors"
+                    >
+                      {tpl.name}
+                    </button>
+                  ))}
                 </div>
-                <p className="leading-relaxed">
-                  Based on Central Public Works Department Plinth Area Rates 2025 (dated 31 July 2025) and Correction Slip No. 1. Turnkey rates include civil works, internal water supply, sanitary installations, and internal electrical wiring. Soil conditions and structural architectural designs may warrant revisions.
-                </p>
+              )}
+
+              {/* Search & Compact Category Filters */}
+              <div className="bg-white border border-[#D8D8D2] rounded-xl p-4 space-y-3">
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <div className="relative flex-1">
+                    <FiSearch
+                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]"
+                      size={16}
+                    />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => {
+                        setSearchQuery(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                      placeholder={ui.searchPlaceholder}
+                      className="w-full pl-10 pr-4 py-2.5 text-sm bg-[#FAF9F6] border border-[#CBD5E1] rounded-lg focus:outline-none focus:border-[#0A2540]"
+                    />
+                  </div>
+
+                  <div className="inline-flex bg-[#F1F5F9] p-1 rounded-lg border border-[#E2E8F0] self-start sm:self-auto shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setUnitMode('metric')}
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-md ${
+                        unitMode === 'metric' ? 'bg-white text-[#0A2540] shadow-2xs' : 'text-[#64748B]'
+                      }`}
+                    >
+                      Metric
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setUnitMode('imperial')}
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-md ${
+                        unitMode === 'imperial' ? 'bg-white text-[#0A2540] shadow-2xs' : 'text-[#64748B]'
+                      }`}
+                    >
+                      Sq. Ft.
+                    </button>
+                  </div>
+                </div>
+
+                {/* Category Filter Pills */}
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategory('ALL');
+                      setCurrentPage(1);
+                    }}
+                    className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                      selectedCategory === 'ALL'
+                        ? 'bg-[#0A2540] text-white'
+                        : 'bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569] hover:text-[#0A2540]'
+                    }`}
+                  >
+                    {ui.allCategoriesLabel}
+                  </button>
+                  {categoryPills.map((cat) => (
+                    <button
+                      key={cat.key}
+                      type="button"
+                      onClick={() => {
+                        setSelectedCategory(cat.key);
+                        setCurrentPage(1);
+                      }}
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                        selectedCategory === cat.key
+                          ? 'bg-[#0A2540] text-white'
+                          : 'bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569] hover:text-[#0A2540]'
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
+
+                {activeCategoryMeta?.description && (
+                  <p className="text-xs text-[#64748B]">{activeCategoryMeta.description}</p>
+                )}
               </div>
 
+              {searchError && (
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 flex items-center gap-2">
+                  <FiAlertCircle size={15} />
+                  <span>{searchError}</span>
+                </div>
+              )}
+
+              {/* Work Items List */}
+              {isSearching ? (
+                <div className="bg-white border border-[#D8D8D2] rounded-xl p-10 text-center text-sm text-[#64748B] flex items-center justify-center gap-2">
+                  <FiLoader className="animate-spin" size={16} />
+                  <span>{ui.loadingMessage}</span>
+                </div>
+              ) : dsrItems.length === 0 ? (
+                <div className="bg-white border border-[#D8D8D2] rounded-xl p-10 text-center text-sm text-[#64748B]">
+                  {ui.emptySearchMessage}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {dsrItems.map((item) => {
+                    const { min, max, unitLabel } = getItemRateBounds(item);
+                    const inBasket = basket.find((b) => b.itemNo === item.itemNo);
+                    const isExpanded = Boolean(expandedItems[item.itemNo]);
+                    const localQty = itemQuantities[item.itemNo] ?? '1';
+                    const previewCost = max * (parseFloat(localQty) || 1);
+
+                    return (
+                      <div
+                        key={item._id || item.itemNo}
+                        className="bg-white border border-[#D8D8D2] rounded-xl p-4 sm:p-5 space-y-3 transition-colors"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                          <div className="space-y-1 flex-1 min-w-0">
+                            <h3 className="font-display text-base font-bold text-[#0A2540] leading-snug">
+                              {item.title}
+                            </h3>
+                            {item.desc && (
+                              <p className="text-xs sm:text-sm text-[#475569] line-clamp-2">
+                                {item.desc}
+                              </p>
+                            )}
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs">
+                              <span className="font-semibold text-[#0A2540]">
+                                {min !== max ? `${formatINR(min)} – ${formatINR(max)}` : formatINR(max)} / {unitLabel}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedItems((prev) => ({
+                                    ...prev,
+                                    [item.itemNo]: !prev[item.itemNo],
+                                  }))
+                                }
+                                className="text-[#07558F] hover:underline font-medium inline-flex items-center gap-1"
+                              >
+                                <span>{isExpanded ? ui.hideDetailsButtonLabel : ui.detailsButtonLabel}</span>
+                                {isExpanded ? <FiChevronUp size={13} /> : <FiChevronDown size={13} />}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            {inBasket ? (
+                              <div className="inline-flex items-center border border-[#0A2540] rounded-lg overflow-hidden bg-[#F8FAFC]">
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateBasketQty(item.itemNo, -1)}
+                                  className="px-3 py-1.5 text-sm font-bold text-[#0A2540] hover:bg-[#E2E8F0]"
+                                >
+                                  −
+                                </button>
+                                <span className="px-3 py-1.5 text-xs font-semibold text-[#0A2540] bg-white">
+                                  {inBasket.qty} {item.unit}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateBasketQty(item.itemNo, 1)}
+                                  className="px-3 py-1.5 text-sm font-bold text-[#0A2540] hover:bg-[#E2E8F0]"
+                                >
+                                  +
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                <div className="flex items-center gap-1.5">
+                                  <label className="text-xs text-[#64748B]">{ui.quantityLabel}:</label>
+                                  <input
+                                    type="number"
+                                    min="0.1"
+                                    step="any"
+                                    value={localQty}
+                                    onChange={(e) =>
+                                      setItemQuantities((p) => ({ ...p, [item.itemNo]: e.target.value }))
+                                    }
+                                    className="w-20 px-2.5 py-1.5 text-sm bg-[#FAF9F6] border border-[#CBD5E1] rounded-lg focus:outline-none focus:border-[#0A2540]"
+                                  />
+                                </div>
+                                <div className="text-xs text-[#64748B] px-1">
+                                  {ui.estimatedItemCostLabel}:{' '}
+                                  <strong className="text-[#0A2540]">{formatINR(previewCost)}</strong>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => handleAddToBasket(item)}
+                                  className="px-4 py-2 bg-[#0A2540] hover:bg-[#073660] text-white text-xs font-semibold rounded-lg transition-colors"
+                                >
+                                  {ui.addToEstimateLabel}
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        {isExpanded && (
+                          <div className="pt-3 border-t border-[#E2E8F0] text-xs text-[#475569] space-y-1 bg-[#FAF9F6] p-3 rounded-lg">
+                            <div>
+                              <strong>Item Code:</strong> {item.itemNo} • <strong>Category:</strong> {item.category}
+                            </div>
+                            {item.coverage && (
+                              <div>
+                                <strong>Coverage:</strong> {item.coverage}
+                              </div>
+                            )}
+                            {item.typicalBrands && (
+                              <div>
+                                <strong>Reference Brands:</strong> {item.typicalBrands}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Simple Pagination if multiple pages */}
+              {totalPages > 1 && (
+                <div className="flex items-center justify-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    disabled={currentPage <= 1}
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    className="px-3.5 py-1.5 bg-white border border-[#CBD5E1] rounded-lg text-xs font-semibold disabled:opacity-40"
+                  >
+                    Previous
+                  </button>
+                  <span className="text-xs text-[#64748B]">
+                    Page {currentPage} of {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={currentPage >= totalPages}
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    className="px-3.5 py-1.5 bg-white border border-[#CBD5E1] rounded-lg text-xs font-semibold disabled:opacity-40"
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
             </div>
 
+            {/* Desktop Estimate Summary Panel */}
+            <aside className="hidden lg:block lg:col-span-4 sticky top-24">
+              <div className="bg-white border border-[#D8D8D2] rounded-xl p-6 space-y-4 shadow-2xs">
+                <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
+                  <h2 className="font-display text-lg font-bold text-[#0A2540]">
+                    {ui.summaryHeading}
+                  </h2>
+                  {basket.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setBasket([])}
+                      className="text-xs text-[#64748B] hover:text-red-600"
+                    >
+                      {ui.clearEstimateLabel}
+                    </button>
+                  )}
+                </div>
+
+                {basket.length === 0 ? (
+                  <p className="text-xs text-[#64748B] py-6 text-center leading-relaxed">
+                    {ui.selectedItemsEmptyText}
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[#E2E8F0] max-h-80 overflow-y-auto pr-1">
+                    {basket.map((item) => {
+                      const { min, max, unitLabel } = getItemRateBounds(item);
+                      const subMin = min * item.qty;
+                      const subMax = max * item.qty;
+                      return (
+                        <div key={item.itemNo} className="py-3 flex items-start justify-between gap-2 text-xs">
+                          <div className="min-w-0">
+                            <div className="font-semibold text-[#0A2540] truncate">{item.title}</div>
+                            <div className="text-[#64748B] mt-0.5">
+                              {item.qty} {unitLabel} × {formatINR(max)} ={' '}
+                              <strong className="text-[#0A2540]">
+                                {subMin !== subMax ? `${formatINR(subMin)} – ${formatINR(subMax)}` : formatINR(subMax)}
+                              </strong>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveFromBasket(item.itemNo)}
+                            aria-label={`Remove ${item.title}`}
+                            className="text-[#64748B] hover:text-red-600 p-1"
+                          >
+                            <FiX size={15} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="pt-4 border-t border-[#E2E8F0] space-y-3">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs font-medium text-[#64748B]">{ui.totalLabel}</span>
+                    <span className="font-display text-xl font-bold text-[#0A2540]">
+                      {basket.length === 0
+                        ? '₹0'
+                        : basketTotals.min !== basketTotals.max
+                        ? `${formatINR(basketTotals.min)} – ${formatINR(basketTotals.max)}`
+                        : formatINR(basketTotals.max)}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#64748B] leading-relaxed">
+                    {ui.dsrDisclaimerText}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleOpenQuoteRequest}
+                    className="w-full py-3 bg-[#0A2540] hover:bg-[#073660] text-white text-sm font-semibold rounded-lg transition-colors"
+                  >
+                    {ui.requestQuoteLabel}
+                  </button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={basket.length === 0}
+                      onClick={handleExportDSRCSV}
+                      className="py-2 bg-white border border-[#CBD5E1] hover:border-[#0A2540] disabled:opacity-40 text-xs font-medium text-[#334155] rounded-lg inline-flex items-center justify-center gap-1.5"
+                    >
+                      <FiDownload size={13} /> Export CSV
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCopyShareLink}
+                      className="py-2 bg-white border border-[#CBD5E1] hover:border-[#0A2540] text-xs font-medium text-[#334155] rounded-lg inline-flex items-center justify-center gap-1.5"
+                    >
+                      <FiShare2 size={13} /> {copiedLink ? 'Copied!' : 'Share'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </aside>
           </div>
-        </section>
+        )}
+      </main>
+
+      {/* Mobile Compact Sticky Bottom Estimate Bar */}
+      {activeTab === 'dsr' && (
+        <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-[#CBD5E1] shadow-lg px-4 py-3">
+          {mobileSummaryOpen && (
+            <div className="mb-3 pb-3 border-b border-[#E2E8F0] max-h-60 overflow-y-auto space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[#0A2540]">{ui.summaryHeading}</span>
+                {basket.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setBasket([])}
+                    className="text-xs text-red-600 font-medium"
+                  >
+                    {ui.clearEstimateLabel}
+                  </button>
+                )}
+              </div>
+              {basket.length === 0 ? (
+                <p className="text-xs text-[#64748B]">{ui.selectedItemsEmptyText}</p>
+              ) : (
+                basket.map((item) => {
+                  const { max, unitLabel } = getItemRateBounds(item);
+                  return (
+                    <div key={item.itemNo} className="flex items-center justify-between text-xs gap-2 py-1">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[#0A2540] truncate">{item.title}</div>
+                        <div className="text-[#64748B]">
+                          {item.qty} {unitLabel} • {formatINR(max * item.qty)}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveFromBasket(item.itemNo)}
+                        className="text-red-600 p-1"
+                      >
+                        <FiX size={15} />
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileSummaryOpen((o) => !o)}
+              className="text-left"
+            >
+              <div className="text-[11px] text-[#64748B] flex items-center gap-1">
+                <span>{ui.totalLabel} ({basket.length})</span>
+                {mobileSummaryOpen ? <FiChevronDown size={13} /> : <FiChevronUp size={13} />}
+              </div>
+              <div className="font-display text-base font-bold text-[#0A2540]">
+                {basket.length === 0 ? '₹0' : formatINR(basketTotals.max)}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOpenQuoteRequest}
+              className="px-5 py-2.5 bg-[#0A2540] text-white text-xs font-semibold rounded-lg shrink-0"
+            >
+              {ui.requestQuoteLabel}
+            </button>
+          </div>
+        </div>
       )}
 
+      {/* Quotation Request Modal (when DSR estimator is active on backend) */}
+      {quoteModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white border border-[#CBD5E1] rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between pb-2 border-b border-[#E2E8F0]">
+              <h3 className="font-display text-lg font-bold text-[#0A2540]">
+                {ui.requestQuoteLabel}
+              </h3>
+              <button type="button" onClick={() => setQuoteModalOpen(false)}>
+                <FiX size={18} />
+              </button>
+            </div>
+
+            {quoteSuccess ? (
+              <div className="py-6 text-center space-y-3">
+                <div className="w-12 h-12 mx-auto rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                  <FiCheck size={24} />
+                </div>
+                <p className="text-sm text-[#334155]">{quoteSuccess}</p>
+                <button
+                  type="button"
+                  onClick={() => setQuoteModalOpen(false)}
+                  className="px-5 py-2 bg-[#0A2540] text-white text-xs font-semibold rounded-lg"
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleQuotationSubmit} className="space-y-3 text-sm">
+                {quoteError && (
+                  <div className="p-2.5 bg-red-50 border border-red-200 rounded text-xs text-red-700">
+                    {quoteError}
+                  </div>
+                )}
+                <input
+                  type="text"
+                  required
+                  value={quoteForm.name}
+                  onChange={(e) => setQuoteForm((p) => ({ ...p, name: e.target.value }))}
+                  placeholder="Your full name *"
+                  className="w-full px-3 py-2 border border-[#CBD5E1] rounded-lg"
+                />
+                <input
+                  type="email"
+                  required
+                  value={quoteForm.email}
+                  onChange={(e) => setQuoteForm((p) => ({ ...p, email: e.target.value }))}
+                  placeholder="Email address *"
+                  className="w-full px-3 py-2 border border-[#CBD5E1] rounded-lg"
+                />
+                <input
+                  type="tel"
+                  required
+                  value={quoteForm.phone}
+                  onChange={(e) => setQuoteForm((p) => ({ ...p, phone: e.target.value }))}
+                  placeholder="Phone number *"
+                  className="w-full px-3 py-2 border border-[#CBD5E1] rounded-lg"
+                />
+                <input
+                  type="text"
+                  value={quoteForm.location}
+                  onChange={(e) => setQuoteForm((p) => ({ ...p, location: e.target.value }))}
+                  placeholder="City or PIN code (Optional)"
+                  className="w-full px-3 py-2 border border-[#CBD5E1] rounded-lg"
+                />
+                <textarea
+                  rows={2}
+                  value={quoteForm.notes}
+                  onChange={(e) => setQuoteForm((p) => ({ ...p, notes: e.target.value }))}
+                  placeholder="Brief project notes (Optional)"
+                  className="w-full px-3 py-2 border border-[#CBD5E1] rounded-lg"
+                />
+                <button
+                  type="submit"
+                  disabled={quoteSubmitting}
+                  className="w-full py-2.5 bg-[#0A2540] text-white font-semibold rounded-lg disabled:opacity-50"
+                >
+                  {quoteSubmitting ? 'Submitting...' : 'Submit Quote Request'}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

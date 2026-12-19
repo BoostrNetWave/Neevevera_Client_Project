@@ -42,8 +42,8 @@ const externalNews = [
     desc: 'Proposed micro-zonation adjustments impacting foundation shear modulus standards for coastal structures along the Odisha and Andhra coastlines.',
   },
   {
-    source: 'GAZETTE NOTIFICATION // CPWD',
-    title: 'Central Public Works Department Notifies Updated Schedule of Rates (DSR)',
+    source: 'GAZETTE NOTIFICATION // NBC',
+    title: 'Ministry of Housing & Urban Affairs Updates National Building Code Standards',
     desc: 'Standardized baseline cost adjustments reflecting market fluctuations in cementitious stabilizers, high-tensile TMT rebar, and specialized heavy formwork.',
   },
 ]

@@ -18,12 +18,15 @@ const companyInfoSchema = new mongoose.Schema(
 
     // Core identity
     name:             { type: String, default: 'Neevevara Pvt. Ltd.' },
+    shortName:        String,
     tagline:          String,
     overview:         String,   // Company Overview
     mission:          String,   // Mission
     vision:           String,   // Vision
     logoLight:        String,
     logoDark:         String,
+    footerDescription:String,
+    copyrightText:    String,
 
     // History (rich text / markdown)
     history:          String,
@@ -61,11 +64,36 @@ const companyInfoSchema = new mongoose.Schema(
 
     // Contact & Company Information
     email:         String,
+    secondaryEmail:String,
     phone:         String,
+    phones:        [String],
+    whatsappNumber:String,
     address:       String,
+    city:          String,
+    state:         String,
+    pinCode:       String,
+    supportHours:  String,
+    mapEmbedUrl:   String,
+    directionsUrl: String,
     gstNumber:     String,
     cinNumber:     String,  // Corporate Identity Number
     website:       String,
+    websiteLabel:  String,
+
+    // Regional / Branch Offices (editable from Admin, rendered in Footer / Contact / About)
+    branches: [{
+      id:            String,
+      badge:         String,
+      title:         String,
+      fullAddress:   String,
+      description:   String,
+      email:         String,
+      directionsUrl: String,
+      phones: [{
+        label: String,
+        value: String,
+      }],
+    }],
 
     // Social links
     social: {
